@@ -1,4 +1,4 @@
-import { useContext, useState } from "react";
+import { useContext, useState, useEffect } from "react";
 import { AppContext } from "../context/AppContext";
 import { assets } from "../assets/assets_frontend/assets";
 import axios from "axios";
@@ -11,11 +11,72 @@ const Profile = () => {
   const [isEdit, setIsEdit] = useState(false);
   const [image, setImage] = useState(false);
 
+  // Secure Identifier Update State
+  const [identifierType, setIdentifierType] = useState(null); // 'email' | 'phone' | null
+  const [newIdentifier, setNewIdentifier] = useState("");
+  const [otp, setOtp] = useState("");
+  const [showOtp, setShowOtp] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [timer, setTimer] = useState(0);
+
+  useEffect(() => {
+    let interval;
+    if (timer > 0 && showOtp) {
+      interval = setInterval(() => {
+        setTimer((prev) => prev - 1);
+      }, 1000);
+    }
+    return () => clearInterval(interval);
+  }, [timer, showOtp]);
+
+  const handleRequestIdentifierChange = async () => {
+    try {
+      setIsSubmitting(true);
+      const { data } = await axios.post(
+        backendUrl + "/api/user/update-identifier-request",
+        { newIdentifier },
+        { headers: { token } }
+      );
+      if (data.success) {
+        toast.success(data.message);
+        setShowOtp(true);
+        setTimer(90); // 90 seconds timer
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Failed to send OTP");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleVerifyIdentifierChange = async () => {
+    try {
+      setIsSubmitting(true);
+      const { data } = await axios.post(
+        backendUrl + "/api/user/update-identifier-verify",
+        { newIdentifier, otp },
+        { headers: { token } }
+      );
+      if (data.success) {
+        toast.success(data.message);
+        setIdentifierType(null);
+        setNewIdentifier("");
+        setOtp("");
+        setShowOtp(false);
+        setTimer(0);
+        await loadUserProfileData();
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Verification failed");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const updateUserProfileData = async () => {
     try {
       const formData = new FormData();
       formData.append("name", userData.name);
-      formData.append("phone", userData.phone);
       formData.append("address", JSON.stringify(userData.address));
       formData.append("gender", userData.gender || "");
       formData.append("dob", userData.dob);
@@ -94,21 +155,26 @@ const Profile = () => {
           <p className="text-[#0E5A4F] font-bold text-lg mb-4">Contact Information</p>
           <div className="grid grid-cols-[1fr_2fr] gap-y-4 gap-x-6 text-[#475467]">
             <p className="font-semibold text-[#1A2B4C]">Email:</p>
-            <p className="text-[#0E5A4F] font-medium">{userData.email}</p>
+            <div className="flex items-center gap-4">
+              <p className="text-[#0E5A4F] font-medium">{userData.email}</p>
+              <button 
+                onClick={() => setIdentifierType('email')}
+                className="text-xs text-[#0E5A4F] underline hover:text-[#0c4a3f]"
+              >
+                Change
+              </button>
+            </div>
             
             <p className="font-semibold text-[#1A2B4C]">Phone:</p>
-            {isEdit ? (
-              <input
-                className="bg-[#F5F1E8] border border-[#DDD] p-2 rounded-lg text-[#475467]"
-                onChange={(e) =>
-                  setUserData((prev) => ({ ...prev, phone: e.target.value }))
-                }
-                value={userData.phone}
-                type="text"
-              />
-            ) : (
+            <div className="flex items-center gap-4">
               <p className="text-[#475467] font-medium">{userData.phone || "Not provided"}</p>
-            )}
+              <button 
+                onClick={() => setIdentifierType('phone')}
+                className="text-xs text-[#0E5A4F] underline hover:text-[#0c4a3f]"
+              >
+                Change
+              </button>
+            </div>
             
             <p className="font-semibold text-[#1A2B4C]">Address:</p>
             {isEdit ? (
@@ -212,6 +278,98 @@ const Profile = () => {
             </button>
           )}
         </div>
+
+        {/* Secure OTP Modal for Email/Phone Change */}
+        {identifierType && (
+          <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+            <div className="bg-white rounded-2xl p-8 max-w-md w-full shadow-2xl relative">
+              <button 
+                onClick={() => {
+                  setIdentifierType(null);
+                  setShowOtp(false);
+                  setNewIdentifier("");
+                  setOtp("");
+                  setTimer(0);
+                }}
+                className="absolute top-4 right-4 text-gray-500 hover:text-gray-800 text-xl font-bold"
+              >
+                ✕
+              </button>
+              <h3 className="text-2xl font-bold text-[#1A2B4C] mb-2">Change {identifierType === 'email' ? 'Email' : 'Phone'}</h3>
+              
+              {!showOtp ? (
+                <>
+                  <p className="text-[#475467] text-sm mb-6">
+                    Enter your new {identifierType === 'email' ? 'email address' : '10-digit mobile number'}. We will send a verification code to confirm it.
+                  </p>
+                  <input
+                    type={identifierType === 'email' ? 'email' : 'tel'}
+                    placeholder={`New ${identifierType === 'email' ? 'Email Address' : 'Mobile Number'}`}
+                    value={newIdentifier}
+                    onChange={(e) => setNewIdentifier(e.target.value)}
+                    className="w-full border border-[#DDD] rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-[#0E5A4F] mb-4 bg-[#F5F1E8]"
+                  />
+                  <button
+                    onClick={handleRequestIdentifierChange}
+                    disabled={isSubmitting || !newIdentifier}
+                    className="w-full bg-[#0E5A4F] text-white py-3 rounded-lg font-semibold hover:bg-[#0c4a3f] transition-all disabled:opacity-50"
+                  >
+                    {isSubmitting ? "Sending..." : "Send OTP"}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p className="text-[#475467] text-sm mb-6">
+                    Enter the 6-digit OTP sent to <span className="font-bold text-[#0E5A4F]">{newIdentifier}</span>.
+                  </p>
+                  <input
+                    type="text"
+                    placeholder="Enter 6-digit OTP"
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value)}
+                    maxLength={6}
+                    className="w-full border border-[#DDD] rounded-lg p-3 text-center text-lg tracking-widest focus:outline-none focus:ring-2 focus:ring-[#0E5A4F] mb-4 bg-[#F5F1E8] font-bold text-[#1A2B4C]"
+                  />
+                  <button
+                    onClick={handleVerifyIdentifierChange}
+                    disabled={isSubmitting || otp.length !== 6 || timer === 0}
+                    className="w-full bg-[#0E5A4F] text-white py-3 rounded-lg font-semibold hover:bg-[#0c4a3f] transition-all disabled:opacity-50"
+                  >
+                    {isSubmitting ? "Verifying..." : "Verify & Save"}
+                  </button>
+                  
+                  <div className="flex flex-col items-center mt-4 text-sm text-[#475467] gap-2">
+                    {timer > 0 ? (
+                      <p>Time remaining: <span className="font-semibold text-[#0E5A4F]">{Math.floor(timer / 60)}:{(timer % 60).toString().padStart(2, '0')}</span></p>
+                    ) : (
+                      <p className="text-red-500 font-medium">OTP Expired</p>
+                    )}
+                    
+                    {timer === 0 ? (
+                      <button
+                        onClick={handleRequestIdentifierChange}
+                        disabled={isSubmitting}
+                        className="text-[#0E5A4F] font-semibold hover:underline"
+                      >
+                        Resend OTP
+                      </button>
+                    ) : null}
+                    
+                    <button
+                      onClick={() => {
+                        setShowOtp(false);
+                        setTimer(0);
+                      }}
+                      className="hover:underline mt-2"
+                    >
+                      Use a different {identifierType}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     )
   );
