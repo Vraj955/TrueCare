@@ -14,6 +14,7 @@ import {
   sendPaymentEmail,
   sendOtpEmail,
   sendSignupOtpEmail,
+  sendIdentifierUpdateOtpEmail,
 } from "../config/emailService.js";
 import { sendOtpSms } from "../config/smsService.js";
 
@@ -113,7 +114,8 @@ const sendSignupOtp = async (req, res) => {
     const otp = String(Math.floor(100000 + Math.random() * 900000));
     const identifier = email || normalizedPhone; // Use email if available, else phone
 
-    // Save OTP to temp collection
+    // Save OTP to temp collection (clear any existing ones first to prevent stale OTP matching)
+    await otpModel.deleteMany({ identifier });
     await otpModel.create({ identifier, otp });
 
     if (email) {
@@ -286,10 +288,10 @@ const getUserProfile = async (req, res) => {
 const updateUserProfile = async (req, res) => {
   try {
     const { userId } = req.user;
-    const { name, phone, address, dob, gender } = req.body;
+    const { name, address, dob, gender } = req.body;
     const imgFile = req.file;
 
-    if (!name || !phone || !address || !dob || !gender) {
+    if (!name || !address || !dob || !gender) {
       return res.status(404).json({
         success: false,
         message: "User data is missing.",
@@ -298,7 +300,6 @@ const updateUserProfile = async (req, res) => {
 
     const userData = {
       name,
-      phone,
       address: JSON.parse(address),
       dob,
       gender,
@@ -315,6 +316,108 @@ const updateUserProfile = async (req, res) => {
     }
 
     res.status(200).json({ success: true, message: "User profile updated." });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+};
+
+// API to request updating Email or Phone (Sends OTP)
+const updateUserIdentifierRequest = async (req, res) => {
+  try {
+    const { userId } = req.user;
+    const { newIdentifier } = req.body;
+
+    if (!newIdentifier) {
+      return res.status(400).json({ success: false, message: "New identifier is required." });
+    }
+
+    const isEmailInput = validator.isEmail(newIdentifier);
+    const isPhoneInput = /^\d{10}$/.test(newIdentifier);
+
+    if (!isEmailInput && !isPhoneInput) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter a valid email address or exactly 10-digit mobile number.",
+      });
+    }
+
+    let normalizedIdentifier = newIdentifier;
+    if (isEmailInput) {
+      const existing = await userModel.findOne({ email: newIdentifier });
+      if (existing) {
+        return res.status(400).json({ success: false, message: "This email is already in use." });
+      }
+    } else {
+      normalizedIdentifier = `+91${newIdentifier}`;
+      const existing = await userModel.findOne({ phone: normalizedIdentifier });
+      if (existing) {
+        return res.status(400).json({ success: false, message: "This phone number is already in use." });
+      }
+    }
+
+    const user = await userModel.findById(userId);
+
+    // Generate and send OTP
+    const otp = String(Math.floor(100000 + Math.random() * 900000));
+
+    // Save OTP to temp collection (clear any existing ones first)
+    await otpModel.deleteMany({ identifier: normalizedIdentifier });
+    await otpModel.create({ identifier: normalizedIdentifier, otp });
+
+    if (isEmailInput) {
+      await sendEmailSafe(() =>
+        sendIdentifierUpdateOtpEmail({ userName: user.name, userEmail: normalizedIdentifier, otp })
+      );
+    } else {
+      await sendOtpSms({ phone: normalizedIdentifier, otp });
+    }
+
+    res.status(200).json({ success: true, message: "OTP sent successfully to your new contact method." });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+};
+
+// API to verify OTP and update Identifier
+const updateUserIdentifierVerify = async (req, res) => {
+  try {
+    const { userId } = req.user;
+    const { newIdentifier, otp } = req.body;
+
+    if (!newIdentifier || !otp) {
+      return res.status(400).json({ success: false, message: "Identifier and OTP are required." });
+    }
+
+    const isEmailInput = validator.isEmail(newIdentifier);
+    const normalizedIdentifier = isEmailInput ? newIdentifier : `+91${newIdentifier}`;
+
+    const otpRecord = await otpModel.findOne({ identifier: normalizedIdentifier });
+
+    if (!otpRecord) {
+      return res.status(400).json({
+        success: false,
+        message: "OTP has expired or is invalid.",
+      });
+    }
+
+    if (otpRecord.otp !== otp) {
+      return res.status(400).json({
+        success: false,
+        message: "Incorrect OTP.",
+      });
+    }
+
+    // Delete the OTP immediately to prevent reuse
+    await otpModel.deleteOne({ _id: otpRecord._id });
+
+    // Update the user
+    if (isEmailInput) {
+      await userModel.findByIdAndUpdate(userId, { email: normalizedIdentifier });
+    } else {
+      await userModel.findByIdAndUpdate(userId, { phone: normalizedIdentifier });
+    }
+
+    res.status(200).json({ success: true, message: "Account details updated successfully." });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });
   }
@@ -705,4 +808,6 @@ export {
   verifyResetOtpUser,
   resetPasswordUser,
   sendSignupOtp,
+  updateUserIdentifierRequest,
+  updateUserIdentifierVerify,
 };
