@@ -12,6 +12,8 @@ import {
   verifyResetOtpUser,
   resetPasswordUser,
   sendSignupOtp,
+  updateUserIdentifierRequest,
+  updateUserIdentifierVerify,
 } from "../controllers/userController.js";
 import authUser from "../middlewares/authUser.js";
 import upload from "../middlewares/multer.js";
@@ -36,5 +38,9 @@ userRouter.post("/make-payment", authUser, makePayment);
 userRouter.post("/send-reset-otp", sendResetOtpUser);
 userRouter.post("/verify-reset-otp", verifyResetOtpUser);
 userRouter.post("/reset-password", resetPasswordUser);
+
+// Secure Identifier Updates
+userRouter.post("/update-identifier-request", authUser, updateUserIdentifierRequest);
+userRouter.post("/update-identifier-verify", authUser, updateUserIdentifierVerify);
 
 export default userRouter;

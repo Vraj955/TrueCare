@@ -320,3 +320,27 @@ export const sendOtpEmail = async ({ userName, userEmail, otp }) => {
   `);
   await sendEmail(userEmail, "🔐 Your OTP for Password Reset – TrueCare", html);
 };
+
+// ────────────────────────────────────────────────────────────────
+// 8. UPDATE IDENTIFIER OTP EMAIL
+// ────────────────────────────────────────────────────────────────
+export const sendIdentifierUpdateOtpEmail = async ({ userName, userEmail, otp }) => {
+  const html = emailWrapper(`
+    <p style="font-size: 16px; color: #1A2B4C; margin: 0 0 8px;">
+      Hi <strong>${userName}</strong>,
+    </p>
+    <p style="font-size: 14px; color: #475467; margin: 0 0 20px;">
+      We received a request to update your TrueCare account details to this email address.
+      Use the OTP below to verify this change. It is valid for <strong>5 minutes</strong>.
+    </p>
+    <div style="text-align: center; margin: 24px 0;">
+      <span style="font-size: 36px; font-weight: bold; letter-spacing: 10px; color: #0E5A4F;">
+        ${otp}
+      </span>
+    </div>
+    <p style="font-size: 13px; color: #475467; margin: 0;">
+      If you did not make this request, please ignore this email. Your current details will remain unchanged.
+    </p>
+  `);
+  await sendEmail(userEmail, "🔐 Verify your new Email – TrueCare", html);
+};
