@@ -12,6 +12,8 @@ const DoctorAppointments = () => {
   useEffect(() => {
     if (dToken) {
       getAppointments();
+      const intervalId = setInterval(() => getAppointments(), 10000); // 10s polling
+      return () => clearInterval(intervalId);
     }
   }, [dToken]);
 

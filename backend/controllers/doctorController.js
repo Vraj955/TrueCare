@@ -3,9 +3,11 @@ import doctorModel from "../models/doctorModel.js";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import appointmentModel from "../models/appointmentModel.js";
+import userModel from "../models/userModel.js";
 import {
   sendAppointmentCompletedEmail,
   sendOtpEmail,
+  sendCancellationEmail,
 } from "../config/emailService.js";
 import { sendOtpSms } from "../config/smsService.js";
 
@@ -141,7 +143,7 @@ const appointmentComplete = async (req, res) => {
 
     const appointmentData = await appointmentModel.findById(appointmentId);
 
-    if (appointmentData && appointmentData.docId === docId) {
+    if (appointmentData && appointmentData.docId.toString() === docId) {
       await appointmentModel.findByIdAndUpdate(appointmentId, {
         isCompleted: true,
       });
@@ -162,6 +164,11 @@ const appointmentComplete = async (req, res) => {
         success: true,
         message: "Appointment Completed.",
       });
+    } else {
+      return res.status(403).json({
+        success: false,
+        message: "Unauthorized action.",
+      });
     }
   } catch (error) {
     res.status(400).json({
@@ -179,7 +186,7 @@ const appointmentCancel = async (req, res) => {
 
     const appointmentData = await appointmentModel.findById(appointmentId);
 
-    if (appointmentData && appointmentData.docId === docId) {
+    if (appointmentData && appointmentData.docId.toString() === docId) {
       await appointmentModel.findByIdAndUpdate(appointmentId, {
         cancelled: true,
       });
@@ -196,11 +203,33 @@ const appointmentCancel = async (req, res) => {
 
           await doctorModel.findByIdAndUpdate(docId, { slots_booked });
         }
+
+        // ✅ Doctor cancellation email to user
+        const userData = await userModel.findById(appointmentData.userId).select("-password");
+        if (userData && userData.email) {
+          await sendEmailSafe(() =>
+            sendCancellationEmail({
+              userName: userData.name,
+              userEmail: userData.email,
+              docName: doctorData.name,
+              speciality: doctorData.speciality,
+              slotDate: appointmentData.slotDate,
+              slotTime: appointmentData.slotTime,
+              fees: appointmentData.amount,
+              paymentDone: appointmentData.payment,
+            })
+          );
+        }
       }
 
       return res.status(200).json({
         success: true,
         message: "Appointment Cancelled.",
+      });
+    } else {
+      return res.status(403).json({
+        success: false,
+        message: "Unauthorized action.",
       });
     }
   } catch (error) {
@@ -220,7 +249,7 @@ const doctorDashboard = async (req, res) => {
 
     let earning = 0;
     appointments.map((item) => {
-      if (item.isCompleted || item.payment) {
+      if ((item.isCompleted || item.payment) && !item.cancelled) {
         earning += item.amount;
       }
     });
