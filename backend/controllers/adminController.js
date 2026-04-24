@@ -5,9 +5,14 @@ import doctorModel from "../models/doctorModel.js";
 import jwt from "jsonwebtoken";
 import appointmentModel from "../models/appointmentModel.js";
 import userModel from "../models/userModel.js";
-import { sendCancellationEmail } from "../config/emailService.js";
+import doctorUpdateModel from "../models/doctorUpdateModel.js";
+import { 
+  sendCancellationEmail, 
+  sendDoctorProfileUpdateApprovedEmail, 
+  sendDoctorProfileUpdateRejectedEmail 
+} from "../config/emailService.js";
 
-// ── helper: send emails safely without breaking main flow ────────
+// Safely send emails without blocking execution
 const sendEmailSafe = async (fn) => {
   if (process.env.EMAIL_ENABLED !== "true") return;
   try {
@@ -17,7 +22,7 @@ const sendEmailSafe = async (fn) => {
   }
 };
 
-// API for adding doctor
+// Add a new doctor account
 const addDoctor = async (req, res) => {
   try {
     const {
@@ -34,7 +39,7 @@ const addDoctor = async (req, res) => {
     } = req.body;
     const imageFile = req.file;
 
-    // checking for all data to add-doctor
+    // Validate required input fields
     if (
       !name ||
       !email ||
@@ -52,14 +57,14 @@ const addDoctor = async (req, res) => {
         .json({ success: false, message: "Please fill all fields" });
     }
 
-    // validating email format
+    // Validate email and phone formats
     if (!validator.isEmail(email)) {
       return res
         .status(400)
         .json({ success: false, message: "Please enter a valid email!" });
     }
 
-    // validating phone format (Indian 10-digit)
+    // Validate Indian 10-digit phone format
     if (phone && !/^\+91\d{10}$/.test(phone) && !/^\d{10}$/.test(phone)) {
       return res.status(400).json({
         success: false,
@@ -67,7 +72,7 @@ const addDoctor = async (req, res) => {
       });
     }
 
-    // validating password length
+    // Validate minimum password length
     if (password.length < 8) {
       return res.status(400).json({
         success: false,
@@ -75,24 +80,24 @@ const addDoctor = async (req, res) => {
       });
     }
 
-    // hashing the password
+    // Securely hash the password
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
-    // upload image to cloudinary
+    // Upload profile image to Cloudinary
     const imageUpload = await cloudinary.uploader.upload(imageFile.path, {
       resource_type: "image",
     });
     const imageUrl = imageUpload.secure_url;
 
-    // normalize phone to +91 format
+    // Normalize phone number to +91 format
     let normalizedPhone = "";
     if (phone) {
       const digits = phone.replace(/\D/g, "").slice(-10);
       normalizedPhone = `+91${digits}`;
     }
 
-    // create doctor object
+    // Assemble doctor data object
     const doctorData = {
       name,
       email,
@@ -103,9 +108,9 @@ const addDoctor = async (req, res) => {
       experience,
       about,
       fees,
-      address: JSON.parse(address), // parse address to JSON
-      image: imageUrl, // store the image URL
-      date: Date.now(), // store the current date
+      address: JSON.parse(address),
+      image: imageUrl,
+      date: Date.now(),
     };
 
     const newDoctor = new doctorModel(doctorData);
@@ -123,12 +128,12 @@ const addDoctor = async (req, res) => {
   }
 };
 
-// API for Admin Login
+// Admin login authentication
 const loginAdmin = async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    // checking for all data to login
+    // Validate credentials presence
     if (!email || !password) {
       return res
         .status(400)
@@ -158,7 +163,7 @@ const loginAdmin = async (req, res) => {
   }
 };
 
-// API for getting all doctors
+// Get list of all doctors (excluding passwords)
 const getAllDoctors = async (req, res) => {
   try {
     const doctors = await doctorModel
@@ -177,7 +182,7 @@ const getAllDoctors = async (req, res) => {
   }
 };
 
-// API to get all appointments list
+// Get all appointments across the system
 const appointmentsAdmin = async (req, res) => {
   try {
     const appointments = await appointmentModel.find({});
@@ -194,7 +199,7 @@ const appointmentsAdmin = async (req, res) => {
   }
 };
 
-// API for appointment cancellation
+// Cancel an appointment manually
 const appointmentCancelAdmin = async (req, res) => {
   try {
     const { appointmentId } = req.body;
@@ -207,12 +212,12 @@ const appointmentCancelAdmin = async (req, res) => {
       });
     }
 
-    // cancel appointment
+    // Update status to cancelled
     await appointmentModel.findByIdAndUpdate(appointmentId, {
       cancelled: true,
     });
 
-    //releasing doctor slot
+    // Free up doctor's booked slot
     const { docId, slotDate, slotTime } = appointmentData;
     const doctorData = await doctorModel.findById(docId).select("-password");
     if (doctorData) {
@@ -255,7 +260,7 @@ const appointmentCancelAdmin = async (req, res) => {
   }
 };
 
-// API to get dashboard data for admin dashboard
+// Get admin dashboard statistics and latest activities
 const adminDashboard = async (req, res) => {
   try {
     const doctors = await doctorModel.find({});
@@ -281,6 +286,103 @@ const adminDashboard = async (req, res) => {
   }
 };
 
+// Get all pending doctor profile update requests
+const getDoctorUpdateRequests = async (req, res) => {
+  try {
+    const requests = await doctorUpdateModel.find({ status: "pending" }).populate({
+      path: "docId",
+      select: "name image speciality degree",
+    });
+
+    res.status(200).json({
+      success: true,
+      requests,
+    });
+  } catch (error) {
+    res.status(400).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+// Approve a doctor's profile update request
+const approveDoctorUpdate = async (req, res) => {
+  try {
+    const { requestId } = req.body;
+    
+    const request = await doctorUpdateModel.findById(requestId);
+    if (!request || request.status !== "pending") {
+      return res.status(404).json({ success: false, message: "Request not found or already processed." });
+    }
+
+    // Apply requested changes to doctor profile
+    await doctorModel.findByIdAndUpdate(request.docId, request.updateData);
+    
+    // Update request status to approved
+    request.status = "approved";
+    await request.save();
+
+    // Fetch doctor info for email
+    const doctor = await doctorModel.findById(request.docId);
+
+    // Notify doctor of approval via email
+    await sendEmailSafe(() =>
+      sendDoctorProfileUpdateApprovedEmail({
+        userName: doctor.name,
+        userEmail: doctor.email
+      })
+    );
+
+    res.status(200).json({
+      success: true,
+      message: "Doctor profile updated successfully.",
+    });
+  } catch (error) {
+    res.status(400).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+// Reject a doctor's profile update request
+const rejectDoctorUpdate = async (req, res) => {
+  try {
+    const { requestId } = req.body;
+    
+    const request = await doctorUpdateModel.findById(requestId);
+    if (!request || request.status !== "pending") {
+      return res.status(404).json({ success: false, message: "Request not found or already processed." });
+    }
+    
+    // Update request status to rejected
+    request.status = "rejected";
+    await request.save();
+
+    // Fetch doctor info for email
+    const doctor = await doctorModel.findById(request.docId);
+
+    // Notify doctor of rejection via email
+    await sendEmailSafe(() =>
+      sendDoctorProfileUpdateRejectedEmail({
+        userName: doctor.name,
+        userEmail: doctor.email
+      })
+    );
+
+    res.status(200).json({
+      success: true,
+      message: "Request rejected.",
+    });
+  } catch (error) {
+    res.status(400).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
 export {
   addDoctor,
   loginAdmin,
@@ -288,4 +390,7 @@ export {
   appointmentsAdmin,
   appointmentCancelAdmin,
   adminDashboard,
+  getDoctorUpdateRequests,
+  approveDoctorUpdate,
+  rejectDoctorUpdate,
 };

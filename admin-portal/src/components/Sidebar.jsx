@@ -13,6 +13,7 @@ const adminNavLinks = [
   },
   { to: "/admin/add-doctor", icon: assets.add_icon, label: "Add Doctor" },
   { to: "/admin/doctors-list", icon: assets.home_icon, label: "Doctor List" },
+  { to: "/admin/doctor-updates", icon: assets.people_icon, label: "Profile Requests" },
 ];
 
 const doctorNavLinks = [

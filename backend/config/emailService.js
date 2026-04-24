@@ -72,9 +72,9 @@ const detailCard = (rows) => `
   </div>
 `;
 
-// ────────────────────────────────────────────────────────────────
+
 // 1. SIGNUP EMAIL
-// ────────────────────────────────────────────────────────────────
+
 export const sendSignupEmail = async ({ userName, userEmail }) => {
   const html = emailWrapper(`
     <p style="font-size: 22px; font-weight: bold; color: #0E5A4F; margin: 0 0 8px;">
@@ -98,9 +98,9 @@ export const sendSignupEmail = async ({ userName, userEmail }) => {
   await sendEmail(userEmail, "Welcome to TrueCare Hospital! 🏥", html);
 };
 
-// ────────────────────────────────────────────────────────────────
+
 // 2. LOGIN EMAIL
-// ────────────────────────────────────────────────────────────────
+
 export const sendLoginEmail = async ({ userName, userEmail }) => {
   const now = new Date().toLocaleString("en-IN", {
     timeZone: "Asia/Kolkata",
@@ -125,9 +125,9 @@ export const sendLoginEmail = async ({ userName, userEmail }) => {
   await sendEmail(userEmail, "New Login Detected – TrueCare", html);
 };
 
-// ────────────────────────────────────────────────────────────────
+
 // 3. APPOINTMENT BOOKED EMAIL
-// ────────────────────────────────────────────────────────────────
+
 export const sendAppointmentEmail = async ({
   userName,
   userEmail,
@@ -158,9 +158,9 @@ export const sendAppointmentEmail = async ({
   await sendEmail(userEmail, `✅ Appointment Confirmed – Dr. ${docName}`, html);
 };
 
-// ────────────────────────────────────────────────────────────────
+
 // 4. APPOINTMENT CANCELLED EMAIL
-// ────────────────────────────────────────────────────────────────
+
 export const sendCancellationEmail = async ({
   userName,
   userEmail,
@@ -202,9 +202,9 @@ export const sendCancellationEmail = async ({
   await sendEmail(userEmail, `❌ Appointment Cancelled – Dr. ${docName}`, html);
 };
 
-// ────────────────────────────────────────────────────────────────
+
 // 5. PAYMENT RECEIVED EMAIL
-// ────────────────────────────────────────────────────────────────
+
 export const sendPaymentEmail = async ({
   userName,
   userEmail,
@@ -236,9 +236,9 @@ export const sendPaymentEmail = async ({
   await sendEmail(userEmail, "💳 Payment Received – TrueCare Hospital", html);
 };
 
-// ────────────────────────────────────────────────────────────────
+
 // 6. APPOINTMENT COMPLETED EMAIL
-// ────────────────────────────────────────────────────────────────
+
 export const sendAppointmentCompletedEmail = async ({
   userName,
   userEmail,
@@ -273,9 +273,9 @@ export const sendAppointmentCompletedEmail = async ({
   await sendEmail(userEmail, `✅ Appointment Completed – Dr. ${docName}`, html);
 };
 
-// ────────────────────────────────────────────────────────────────
+
 // 7. SIGNUP OTP EMAIL (for email verification)
-// ────────────────────────────────────────────────────────────────
+
 export const sendSignupOtpEmail = async ({ userName, userEmail, otp }) => {
   const html = emailWrapper(`
     <p style="font-size: 16px; color: #1A2B4C; margin: 0 0 8px;">
@@ -297,9 +297,9 @@ export const sendSignupOtpEmail = async ({ userName, userEmail, otp }) => {
   await sendEmail(userEmail, "🔐 Your Verification Code – TrueCare", html);
 };
 
-// ────────────────────────────────────────────────────────────────
+
 // 7. OTP EMAIL (forgot password)
-// ────────────────────────────────────────────────────────────────
+
 export const sendOtpEmail = async ({ userName, userEmail, otp }) => {
   const html = emailWrapper(`
     <p style="font-size: 16px; color: #1A2B4C; margin: 0 0 8px;">
@@ -321,9 +321,9 @@ export const sendOtpEmail = async ({ userName, userEmail, otp }) => {
   await sendEmail(userEmail, "🔐 Your OTP for Password Reset – TrueCare", html);
 };
 
-// ────────────────────────────────────────────────────────────────
+
 // 8. UPDATE IDENTIFIER OTP EMAIL
-// ────────────────────────────────────────────────────────────────
+
 export const sendIdentifierUpdateOtpEmail = async ({ userName, userEmail, otp }) => {
   const html = emailWrapper(`
     <p style="font-size: 16px; color: #1A2B4C; margin: 0 0 8px;">
@@ -344,3 +344,106 @@ export const sendIdentifierUpdateOtpEmail = async ({ userName, userEmail, otp })
   `);
   await sendEmail(userEmail, "🔐 Verify your new Email – TrueCare", html);
 };
+
+
+// 9. DOCTOR PROFILE UPDATE REQUEST EMAIL
+
+export const sendDoctorProfileUpdateRequestEmail = async ({
+  userName,
+  userEmail,
+  comparisonData, // Array of { field, old, new }
+  reason,
+}) => {
+  const rows = comparisonData.map(({ field, old, new: newValue }) => `
+    <tr>
+      <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; color: #475467; font-size: 13px;">${field}</td>
+      <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; color: #1A2B4C; font-size: 13px; text-decoration: line-through; opacity: 0.6;">${old || "N/A"}</td>
+      <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; color: #0E5A4F; font-size: 13px; font-weight: bold;">${newValue || "N/A"}</td>
+    </tr>
+  `).join("");
+
+  const reasonSection = reason 
+    ? `<div style="background: #F3F4F6; border-radius: 8px; padding: 16px; margin-bottom: 20px;">
+        <p style="font-size: 12px; font-weight: bold; color: #1A2B4C; text-transform: uppercase; margin: 0 0 8px;">Reason for Update:</p>
+        <p style="font-size: 14px; color: #475467; margin: 0; font-style: italic;">"${reason}"</p>
+       </div>`
+    : "";
+
+  const html = emailWrapper(`
+    <p style="font-size: 16px; color: #1A2B4C; margin: 0 0 8px;">
+      Hi <strong>Dr. ${userName}</strong>,
+    </p>
+    <p style="font-size: 14px; color: #475467; margin: 0 0 20px;">
+      We have received your request to update your professional profile. 
+      The changes have been queued for <strong>Admin Approval</strong> and will reflect once verified.
+    </p>
+    ${reasonSection}
+    <div style="background: #ffffff; border: 1px solid #E5E7EB; border-radius: 8px; overflow: hidden; margin-bottom: 20px;">
+      <table style="width: 100%; border-collapse: collapse; text-align: left;">
+        <thead>
+          <tr style="background: #F9FAFB;">
+            <th style="padding: 10px; color: #1A2B4C; font-size: 12px; text-transform: uppercase;">Field</th>
+            <th style="padding: 10px; color: #1A2B4C; font-size: 12px; text-transform: uppercase;">Current</th>
+            <th style="padding: 10px; color: #1A2B4C; font-size: 12px; text-transform: uppercase;">Requested</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows}
+        </tbody>
+      </table>
+    </div>
+    <p style="font-size: 13px; color: #475467; margin: 0;">
+      You will receive another email once the administrator processes this request.
+    </p>
+  `);
+  await sendEmail(userEmail, "📝 Profile Update Request Received – TrueCare", html);
+};
+
+
+// 10. DOCTOR PROFILE UPDATE APPROVED EMAIL
+
+export const sendDoctorProfileUpdateApprovedEmail = async ({ userName, userEmail }) => {
+  const html = emailWrapper(`
+    <p style="font-size: 16px; color: #1A2B4C; margin: 0 0 8px;">
+      Hi <strong>Dr. ${userName}</strong>,
+    </p>
+    <div style="text-align: center; padding: 20px 0;">
+      <div style="background: #D1FAE5; color: #065F46; padding: 12px 24px; border-radius: 50px; display: inline-block; font-weight: bold; font-size: 14px;">
+        ✅ Request Approved
+      </div>
+    </div>
+    <p style="font-size: 14px; color: #475467; margin: 0 0 20px; text-align: center;">
+      Your profile update request has been <strong>approved</strong> by the administrator. 
+      Your public profile has been updated successfully.
+    </p>
+    <p style="font-size: 13px; color: #475467; margin: 0; text-align: center;">
+      Thank you for keeping your information up to date!
+    </p>
+  `);
+  await sendEmail(userEmail, "✅ Profile Update Approved – TrueCare", html);
+};
+
+
+// 11. DOCTOR PROFILE UPDATE REJECTED EMAIL
+
+export const sendDoctorProfileUpdateRejectedEmail = async ({ userName, userEmail }) => {
+  const html = emailWrapper(`
+    <p style="font-size: 16px; color: #1A2B4C; margin: 0 0 8px;">
+      Hi <strong>Dr. ${userName}</strong>,
+    </p>
+    <div style="text-align: center; padding: 20px 0;">
+      <div style="background: #FEE2E2; color: #991B1B; padding: 12px 24px; border-radius: 50px; display: inline-block; font-weight: bold; font-size: 14px;">
+        ❌ Request Declined
+      </div>
+    </div>
+    <p style="font-size: 14px; color: #475467; margin: 0 0 20px; text-align: center;">
+      Your profile update request has been <strong>declined</strong> by the administrator. 
+      Your current profile information will remain unchanged.
+    </p>
+    <p style="font-size: 13px; color: #475467; margin: 0; text-align: center;">
+      If you have any questions regarding this decision, please contact the administrative office.
+    </p>
+  `);
+  await sendEmail(userEmail, "❌ Profile Update Request Declined – TrueCare", html);
+};
+

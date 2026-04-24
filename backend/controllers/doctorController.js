@@ -1,17 +1,22 @@
 import validator from "validator";
 import doctorModel from "../models/doctorModel.js";
 import bcrypt from "bcrypt";
+import { v2 as cloudinary } from "cloudinary";
 import jwt from "jsonwebtoken";
 import appointmentModel from "../models/appointmentModel.js";
 import userModel from "../models/userModel.js";
+import doctorUpdateModel from "../models/doctorUpdateModel.js";
+import otpModel from "../models/otpModel.js";
 import {
   sendAppointmentCompletedEmail,
   sendOtpEmail,
   sendCancellationEmail,
+  sendIdentifierUpdateOtpEmail,
+  sendDoctorProfileUpdateRequestEmail,
 } from "../config/emailService.js";
 import { sendOtpSms } from "../config/smsService.js";
 
-// ── helper: send emails safely without breaking main flow ────────
+// Safely send emails without blocking execution
 const sendEmailSafe = async (fn) => {
   if (process.env.EMAIL_ENABLED !== "true") return;
   try {
@@ -55,7 +60,7 @@ const doctorList = async (req, res) => {
   }
 };
 
-// API for doctor login
+// Doctor login authentication
 const loginDoctor = async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -66,23 +71,14 @@ const loginDoctor = async (req, res) => {
       });
     }
 
-    // determine if identifier is email or phone
-    let doctor;
-    const isEmailInput = validator.isEmail(email);
-    const isPhoneInput = /^\d{10}$/.test(email);
-
-    if (!isEmailInput && !isPhoneInput) {
-      return res.status(400).json({
-        success: false,
-        message: "Please enter a valid email address or exactly 10-digit mobile number.",
-      });
-    }
-
-    if (isEmailInput) {
-      doctor = await doctorModel.findOne({ email });
-    } else {
-      doctor = await doctorModel.findOne({ phone: `+91${email}` });
-    }
+    // Search by email or phone (handles +91 prefix)
+    const doctor = await doctorModel.findOne({
+      $or: [
+        { email },
+        { phone: email },
+        { phone: `+91${email}` }
+      ]
+    });
 
     if (!doctor) {
       return res.status(404).json({
@@ -117,7 +113,7 @@ const loginDoctor = async (req, res) => {
   }
 };
 
-// API to get doctor's own appointments only
+// Get appointments for current doctor
 const appointmentsDoctor = async (req, res) => {
   try {
     const { docId } = req.user;
@@ -135,7 +131,7 @@ const appointmentsDoctor = async (req, res) => {
   }
 };
 
-// API to make appointment completed for doctor portal
+// Mark appointment as completed
 const appointmentComplete = async (req, res) => {
   try {
     const { docId } = req.user;
@@ -178,7 +174,7 @@ const appointmentComplete = async (req, res) => {
   }
 };
 
-// API to make appointment cancel for doctor portal
+// Cancel an appointment
 const appointmentCancel = async (req, res) => {
   try {
     const { docId } = req.user;
@@ -191,7 +187,7 @@ const appointmentCancel = async (req, res) => {
         cancelled: true,
       });
 
-      // releasing doctor slot
+      // Release doctor's booked slot
       const { slotDate, slotTime } = appointmentData;
       const doctorData = await doctorModel.findById(docId).select("-password");
       if (doctorData) {
@@ -240,7 +236,7 @@ const appointmentCancel = async (req, res) => {
   }
 };
 
-// API to get dashboard data for doctor portal
+// Get dashboard statistics and metrics
 const doctorDashboard = async (req, res) => {
   try {
     const { docId } = req.user;
@@ -280,7 +276,7 @@ const doctorDashboard = async (req, res) => {
   }
 };
 
-// API to get doctor profile for doctor portal
+// Get doctor's profile data
 const doctorProfile = async (req, res) => {
   try {
     const { docId } = req.user;
@@ -303,17 +299,132 @@ const doctorProfile = async (req, res) => {
   }
 };
 
-// API to update doctor profile for doctor portal
+// Request doctor profile update (Admin approval required)
 const updateDoctorProfile = async (req, res) => {
   try {
     const { docId } = req.user;
-    const { fees, address, available } = req.body;
+    
+    // 'available' updates instantly, everything else goes to Admin queue
+    // 'reason' is for admin context only and not stored on doctor model
+    const { available, reason, ...otherFields } = req.body;
 
-    await doctorModel.findByIdAndUpdate(docId, { fees, address, available });
+    const imageFile = req.file;
+
+    // 1. If available is provided, instantly update it
+    if (available !== undefined) {
+      // It might be a string "true" or "false" from FormData
+      const isAvailable = available === "true" || available === true;
+      await doctorModel.findByIdAndUpdate(docId, { available: isAvailable });
+    }
+
+    // Normalize phone number to start with +91
+    if (otherFields.phone) {
+      if (!otherFields.phone.startsWith('+91')) {
+        otherFields.phone = `+91${otherFields.phone}`;
+      }
+    }
+
+    // Construct address object directly from separate string fields
+    if (otherFields.address_line1 !== undefined || otherFields.address_line2 !== undefined) {
+      otherFields.address = {
+        line1: otherFields.address_line1 || "",
+        line2: otherFields.address_line2 || ""
+      };
+      // Clean up the temporary fields so they don't pollute the database
+      delete otherFields.address_line1;
+      delete otherFields.address_line2;
+    }
+
+    // Parse fees if it is a string
+    if (otherFields.fees) {
+      otherFields.fees = Number(otherFields.fees);
+    }
+
+    // Process image if provided
+    if (imageFile) {
+      const imageUpload = await cloudinary.uploader.upload(imageFile.path, {
+        resource_type: "image",
+      });
+      otherFields.image = imageUpload.secure_url;
+    }
+
+    // 2. If there are other fields requested to be changed
+    if (Object.keys(otherFields).length > 0) {
+      const doctor = await doctorModel.findById(docId);
+
+      // Map fields for email notification table
+      const fieldMapping = {
+        name: "Name",
+        email: "Email",
+        phone: "Phone",
+        speciality: "Speciality",
+        degree: "Degree",
+        experience: "Experience",
+        about: "About",
+        fees: "Consultation Fee",
+        address: "Address",
+        image: "Profile Image"
+      };
+
+      const comparisonData = [];
+      for (const key in otherFields) {
+        let oldValue = doctor[key];
+        let newValue = otherFields[key];
+
+        if (key === 'address') {
+          oldValue = `${doctor.address.line1}${doctor.address.line2 ? ', ' + doctor.address.line2 : ''}`;
+          newValue = `${otherFields.address.line1}${otherFields.address.line2 ? ', ' + otherFields.address.line2 : ''}`;
+        } else if (key === 'fees') {
+          oldValue = `₹${doctor.fees}`;
+          newValue = `₹${otherFields.fees}`;
+        }
+
+        comparisonData.push({
+          field: fieldMapping[key] || key,
+          old: oldValue,
+          new: newValue
+        });
+      }
+
+      // Update existing pending request or create a new one
+      const existingRequest = await doctorUpdateModel.findOne({ docId, status: "pending" });
+      
+      if (existingRequest) {
+        // Merge with existing pending request
+        existingRequest.updateData = { ...existingRequest.updateData, ...otherFields };
+        existingRequest.reason = reason; // Update reason if provided
+        existingRequest.date = Date.now();
+        await existingRequest.save();
+      } else {
+        // Create a new request
+        await doctorUpdateModel.create({
+          docId,
+          updateData: otherFields,
+          reason: reason,
+          status: "pending",
+          date: Date.now()
+        });
+      }
+
+      // Send Request Email to Doctor
+      await sendEmailSafe(() =>
+        sendDoctorProfileUpdateRequestEmail({
+          userName: doctor.name,
+          userEmail: doctor.email,
+          comparisonData,
+          reason
+        })
+      );
+
+      return res.status(200).json({
+        success: true,
+        message: "Profile update request sent to Admin for approval.",
+      });
+    }
 
     res.status(200).json({
       success: true,
-      message: "Doctor Profile Updated.",
+      message: "Availability Updated.",
     });
   } catch (error) {
     res.status(400).json({
@@ -323,7 +434,7 @@ const updateDoctorProfile = async (req, res) => {
   }
 };
 
-// API to send OTP for forgot password (doctor)
+// Send OTP for password reset
 const sendResetOtpDoctor = async (req, res) => {
   try {
     const { email } = req.body; // 'email' field is used for both email and phone from frontend state
@@ -334,22 +445,16 @@ const sendResetOtpDoctor = async (req, res) => {
         .json({ success: false, message: "Email or mobile number is required." });
     }
 
-    let doctor;
     const isEmailInput = validator.isEmail(email);
-    const isPhoneInput = /^\d{10}$/.test(email);
-
-    if (!isEmailInput && !isPhoneInput) {
-      return res.status(400).json({
-        success: false,
-        message: "Please enter a valid email address or exactly 10-digit mobile number.",
-      });
-    }
-
-    if (isEmailInput) {
-      doctor = await doctorModel.findOne({ email });
-    } else {
-      doctor = await doctorModel.findOne({ phone: `+91${email}` });
-    }
+    
+    // Unified search: find by email, raw phone, or phone with +91
+    const doctor = await doctorModel.findOne({
+      $or: [
+        { email },
+        { phone: email },
+        { phone: `+91${email}` }
+      ]
+    });
 
     if (!doctor) {
       return res
@@ -386,7 +491,7 @@ const sendResetOtpDoctor = async (req, res) => {
   }
 };
 
-// API to verify OTP and return resetToken (doctor)
+// Verify reset OTP and return token
 const verifyResetOtpDoctor = async (req, res) => {
   try {
     const { email, otp } = req.body;
@@ -397,22 +502,14 @@ const verifyResetOtpDoctor = async (req, res) => {
         .json({ success: false, message: "Email/Mobile and OTP are required." });
     }
 
-    let doctor;
-    const isEmailInput = validator.isEmail(email);
-    const isPhoneInput = /^\d{10}$/.test(email);
-
-    if (!isEmailInput && !isPhoneInput) {
-      return res.status(400).json({
-        success: false,
-        message: "Please enter a valid email address or exactly 10-digit mobile number.",
-      });
-    }
-
-    if (isEmailInput) {
-      doctor = await doctorModel.findOne({ email });
-    } else {
-      doctor = await doctorModel.findOne({ phone: `+91${email}` });
-    }
+    // Search by email or phone (handles +91 prefix)
+    const doctor = await doctorModel.findOne({
+      $or: [
+        { email },
+        { phone: email },
+        { phone: `+91${email}` }
+      ]
+    });
 
     if (!doctor) {
       return res
@@ -441,7 +538,7 @@ const verifyResetOtpDoctor = async (req, res) => {
       expiresIn: "10m",
     });
 
-    // delete OTP immediately — one time use only
+    // Clear OTP after successful verification
     await doctorModel.findByIdAndUpdate(doctor._id, {
       resetOtp: "",
       resetOtpExpiry: 0,
@@ -453,7 +550,7 @@ const verifyResetOtpDoctor = async (req, res) => {
   }
 };
 
-// API to reset password using resetToken (doctor)
+// Reset password using verified token
 const resetPasswordDoctor = async (req, res) => {
   try {
     const { resetToken, newPassword } = req.body;
@@ -500,6 +597,102 @@ const resetPasswordDoctor = async (req, res) => {
   }
 };
 
+// Request OTP to change email or phone number
+const updateDoctorIdentifierRequest = async (req, res) => {
+  try {
+    const { docId } = req.body;
+    const { newIdentifier } = req.body;
+
+    if (!newIdentifier) {
+      return res.status(400).json({ success: false, message: "New identifier is required." });
+    }
+
+    const isEmailInput = validator.isEmail(newIdentifier);
+    const isPhoneInput = /^\d{10}$/.test(newIdentifier);
+
+    if (!isEmailInput && !isPhoneInput) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter a valid email address or exactly 10-digit mobile number.",
+      });
+    }
+
+    // Unified check for existing doctor
+    const existing = await doctorModel.findOne({
+      $or: [
+        { email: newIdentifier },
+        { phone: newIdentifier },
+        { phone: `+91${newIdentifier}` }
+      ]
+    });
+
+    if (existing) {
+      return res.status(400).json({ success: false, message: "This email or phone number is already in use by another doctor." });
+    }
+
+    let normalizedIdentifier = isEmailInput ? newIdentifier : `+91${newIdentifier}`;
+
+    const doctor = await doctorModel.findById(docId);
+
+    // Generate and send OTP
+    const otp = String(Math.floor(100000 + Math.random() * 900000));
+
+    // Clear old OTPs and store new verification code
+    await otpModel.deleteMany({ identifier: normalizedIdentifier });
+    await otpModel.create({ identifier: normalizedIdentifier, otp });
+
+    if (isEmailInput) {
+      await sendEmailSafe(() =>
+        sendIdentifierUpdateOtpEmail({ userName: doctor.name, userEmail: normalizedIdentifier, otp })
+      );
+    } else {
+      await sendOtpSms({ phone: normalizedIdentifier, otp });
+    }
+
+    res.status(200).json({ success: true, message: "OTP sent successfully to your new contact method." });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+};
+
+// Verify OTP for contact method change
+const updateDoctorIdentifierVerify = async (req, res) => {
+  try {
+    const { newIdentifier, otp } = req.body;
+
+    if (!newIdentifier || !otp) {
+      return res.status(400).json({ success: false, message: "Identifier and OTP are required." });
+    }
+
+    const isEmailInput = validator.isEmail(newIdentifier);
+    const normalizedIdentifier = isEmailInput ? newIdentifier : `+91${newIdentifier}`;
+
+    const otpRecord = await otpModel.findOne({ identifier: normalizedIdentifier });
+
+    if (!otpRecord) {
+      return res.status(400).json({
+        success: false,
+        message: "OTP has expired or is invalid.",
+      });
+    }
+
+    if (otpRecord.otp !== otp) {
+      return res.status(400).json({
+        success: false,
+        message: "Incorrect OTP.",
+      });
+    }
+
+    // Delete the OTP immediately to prevent reuse
+    await otpModel.deleteOne({ _id: otpRecord._id });
+
+    // Verification success allows frontend to update form state
+    res.status(200).json({ success: true, message: "Verified successfully." });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+};
+
 export {
   changeAvailability,
   doctorList,
@@ -513,4 +706,6 @@ export {
   sendResetOtpDoctor,
   verifyResetOtpDoctor,
   resetPasswordDoctor,
+  updateDoctorIdentifierRequest,
+  updateDoctorIdentifierVerify,
 };
