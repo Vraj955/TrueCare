@@ -5,6 +5,17 @@ import doctorModel from "../models/doctorModel.js";
 import jwt from "jsonwebtoken";
 import appointmentModel from "../models/appointmentModel.js";
 import userModel from "../models/userModel.js";
+import { sendCancellationEmail } from "../config/emailService.js";
+
+// ── helper: send emails safely without breaking main flow ────────
+const sendEmailSafe = async (fn) => {
+  if (process.env.EMAIL_ENABLED !== "true") return;
+  try {
+    await fn();
+  } catch (err) {
+    console.error("Email sending failed:", err.message);
+  }
+};
 
 // API for adding doctor
 const addDoctor = async (req, res) => {
@@ -213,6 +224,23 @@ const appointmentCancelAdmin = async (req, res) => {
 
         await doctorModel.findByIdAndUpdate(docId, { slots_booked });
       }
+    }
+
+    // ✅ Admin cancellation email to user
+    const userData = await userModel.findById(appointmentData.userId).select("-password");
+    if (userData && userData.email) {
+      await sendEmailSafe(() =>
+        sendCancellationEmail({
+          userName: userData.name,
+          userEmail: userData.email,
+          docName: doctorData ? doctorData.name : "Doctor",
+          speciality: doctorData ? doctorData.speciality : "",
+          slotDate: appointmentData.slotDate,
+          slotTime: appointmentData.slotTime,
+          fees: appointmentData.amount,
+          paymentDone: appointmentData.payment,
+        })
+      );
     }
 
     res.status(200).json({

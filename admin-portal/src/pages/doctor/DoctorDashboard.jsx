@@ -16,6 +16,8 @@ const DoctorDashboard = () => {
   useEffect(() => {
     if (dToken) {
       getDashData();
+      const intervalId = setInterval(() => getDashData(), 10000); // 10s polling
+      return () => clearInterval(intervalId);
     }
   }, [dToken]);
 

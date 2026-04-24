@@ -12,6 +12,8 @@ const AllAppointments = () => {
   useEffect(() => {
     if (aToken) {
       getAllAppointments();
+      const intervalId = setInterval(() => getAllAppointments(), 10000); // 10s polling
+      return () => clearInterval(intervalId);
     }
   }, [aToken]);
   return (

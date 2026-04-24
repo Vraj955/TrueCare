@@ -13,6 +13,8 @@ const Dashboard = () => {
   useEffect(() => {
     if (aToken) {
       getDashData();
+      const intervalId = setInterval(() => getDashData(), 10000); // 10s polling
+      return () => clearInterval(intervalId);
     }
   }, [aToken]);
 

@@ -87,7 +87,15 @@ const Appointments = () => {
 
   useEffect(() => {
     if (token) {
-      getUserAppointments();
+      getUserAppointments(); // Fetch immediately
+
+      // Real-world trick: "Short Polling" - Fetch data silently every 10 seconds
+      const intervalId = setInterval(() => {
+        getUserAppointments();
+      }, 10000);
+
+      // Cleanup the interval when the user leaves the page
+      return () => clearInterval(intervalId);
     }
   }, [token]);
 
