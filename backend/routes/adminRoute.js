@@ -6,6 +6,9 @@ import {
   appointmentsAdmin,
   getAllDoctors,
   loginAdmin,
+  getDoctorUpdateRequests,
+  approveDoctorUpdate,
+  rejectDoctorUpdate,
 } from "../controllers/adminController.js";
 import upload from "../middlewares/multer.js";
 import authAdmin from "../middlewares/authAdmin.js";
@@ -21,5 +24,10 @@ adminRouter.post("/change-availability", authAdmin, changeAvailability);
 adminRouter.get("/appointments", authAdmin, appointmentsAdmin);
 adminRouter.post("/cancel-appointment", authAdmin, appointmentCancelAdmin);
 adminRouter.get("/dashboard", authAdmin, adminDashboard);
+
+// Doctor profile update approval routes
+adminRouter.get("/update-requests", authAdmin, getDoctorUpdateRequests);
+adminRouter.post("/approve-update", authAdmin, approveDoctorUpdate);
+adminRouter.post("/reject-update", authAdmin, rejectDoctorUpdate);
 
 export default adminRouter;

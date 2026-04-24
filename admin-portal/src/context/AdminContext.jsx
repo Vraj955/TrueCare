@@ -113,6 +113,55 @@ export const AdminContextProvider = ({ children }) => {
     }
   };
 
+  const getDoctorUpdates = async () => {
+    try {
+      const { data } = await axios.get(backendUrl + "/api/admin/update-requests", {
+        headers: { aToken },
+      });
+      if (data.success) {
+        return data.requests;
+      }
+      return [];
+    } catch (error) {
+      toast.error(error.response?.data?.message || "An error occurred fetching requests");
+      return [];
+    }
+  };
+
+  const approveUpdate = async (requestId) => {
+    try {
+      const { data } = await axios.post(
+        backendUrl + "/api/admin/approve-update",
+        { requestId },
+        { headers: { aToken } }
+      );
+      if (data.success) {
+        toast.success(data.message);
+        return true;
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Failed to approve request");
+      return false;
+    }
+  };
+
+  const rejectUpdate = async (requestId) => {
+    try {
+      const { data } = await axios.post(
+        backendUrl + "/api/admin/reject-update",
+        { requestId },
+        { headers: { aToken } }
+      );
+      if (data.success) {
+        toast.success(data.message);
+        return true;
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Failed to reject request");
+      return false;
+    }
+  };
+
   const value = {
     aToken,
     setAToken,
@@ -126,6 +175,9 @@ export const AdminContextProvider = ({ children }) => {
     cancelAppointment,
     dashData,
     getDashData,
+    getDoctorUpdates,
+    approveUpdate,
+    rejectUpdate,
   };
   return (
     <AdminContext.Provider value={value}>{children}</AdminContext.Provider>
