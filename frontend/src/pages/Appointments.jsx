@@ -10,6 +10,7 @@ const Appointments = () => {
 
   const [appointments, setAppointments] = useState([]);
   const [modalContext, setModalContext] = useState(null);
+  const [isProcessing, setIsProcessing] = useState(false);
 
   const formatDateString = (dateStr) => {
     const [day, month, year] = dateStr.split("_");
@@ -37,6 +38,8 @@ const Appointments = () => {
   };
 
   const cancelAppointment = async (appointmentId) => {
+    if (isProcessing) return;
+    setIsProcessing(true);
     try {
       const { data } = await axios.post(
         backendUrl + "/api/user/cancel-appointment",
@@ -47,15 +50,20 @@ const Appointments = () => {
         toast.success(data.message || "Appointment cancelled successfully");
         getUserAppointments();
         getDoctorsData();
+        setModalContext(null);
       }
     } catch (error) {
       toast.error(
         error.response?.data?.message || "Failed to cancel appointment"
       );
+    } finally {
+      setIsProcessing(false);
     }
   };
 
   const makePayment = async (appointmentId) => {
+    if (isProcessing) return;
+    setIsProcessing(true);
     try {
       const { data } = await axios.post(
         backendUrl + "/api/user/make-payment",
@@ -69,6 +77,8 @@ const Appointments = () => {
       }
     } catch (error) {
       toast.error(error.response?.data?.message || "Failed to make payment");
+    } finally {
+      setIsProcessing(false);
     }
   };
 
@@ -203,13 +213,13 @@ const Appointments = () => {
             modalContext.type === "payment" ? "Make Payment" : "Yes, Cancel"
           }
           cancelText={modalContext.type === "payment" ? "Cancel" : "No"}
+          isLoading={isProcessing}
           onConfirm={() => {
             modalContext.type === "payment"
               ? makePayment(modalContext.appointmentId)
               : cancelAppointment(modalContext.appointmentId);
-            setModalContext(null);
           }}
-          onCancel={() => setModalContext(null)}
+          onCancel={() => !isProcessing && setModalContext(null)}
         />
       )}
     </div>

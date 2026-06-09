@@ -74,6 +74,8 @@ const Profile = () => {
   };
 
   const updateUserProfileData = async () => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
     try {
       const formData = new FormData();
       formData.append("name", userData.name);
@@ -97,6 +99,8 @@ const Profile = () => {
       }
     } catch (error) {
       toast.error(error.response?.data?.message || "Failed to update profile");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -256,10 +260,13 @@ const Profile = () => {
         <div className="mt-6">
           {isEdit ? (
             <button
-              className="bg-[#0E5A4F] text-white px-8 py-3 rounded-lg font-semibold hover:bg-[#0c4a3f] transition-all mr-3"
+              className={`text-white px-8 py-3 rounded-lg font-semibold transition-all mr-3 ${
+                isSubmitting ? "bg-gray-400 cursor-not-allowed" : "bg-[#0E5A4F] hover:bg-[#0c4a3f]"
+              }`}
               onClick={updateUserProfileData}
+              disabled={isSubmitting}
             >
-              Save Changes
+              {isSubmitting ? "Saving..." : "Save Changes"}
             </button>
           ) : (
             <button

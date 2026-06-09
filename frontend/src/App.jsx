@@ -13,6 +13,7 @@ import ScrollToTop from "./components/ScrollToTop";
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import NotFound from "./pages/NotFound";
+import ChatBot from "./components/ChatBot";
 
 const App = () => {
   return (
@@ -46,6 +47,9 @@ const App = () => {
       </main>
 
       <Footer />
+
+      {/* Cura AI Chatbot — floating on every page */}
+      <ChatBot />
     </div>
   );
 };

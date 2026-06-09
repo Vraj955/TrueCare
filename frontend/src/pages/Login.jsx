@@ -15,6 +15,7 @@ const Login = () => {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [name, setName] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // forgot password states
   const [forgotState, setForgotState] = useState(false);
@@ -62,6 +63,8 @@ const Login = () => {
   // ── login / signup step 1 ───────────────────────────────────────────
   const onSubmitHandler = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
+    setIsSubmitting(true);
     try {
       if (state === "Sign Up") {
         if (password !== confirmPassword) {
@@ -96,12 +99,16 @@ const Login = () => {
       }
     } catch (error) {
       toast.error(error.response?.data?.message || "An error occurred");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   // ── signup step 2: verify and register ────────────────────────────────
   const handleSignupRegister = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
+    setIsSubmitting(true);
     try {
       const { data } = await axios.post(backendUrl + "/api/user/register", {
         name,
@@ -122,12 +129,16 @@ const Login = () => {
       }
     } catch (error) {
       toast.error(error.response?.data?.message || "Invalid OTP");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   // ── Step 1: send OTP ─────────────────────────────────────────
   const handleSendOtp = async (e) => {
     if (e) e.preventDefault();
+    if (isSubmitting) return;
+    setIsSubmitting(true);
     try {
       const { data } = await axios.post(
         backendUrl + "/api/user/send-reset-otp",
@@ -142,12 +153,16 @@ const Login = () => {
       }
     } catch (error) {
       toast.error(error.response?.data?.message || "Failed to send OTP");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   // ── Step 2: verify OTP → get resetToken ──────────────────────
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
+    setIsSubmitting(true);
     try {
       const { data } = await axios.post(
         backendUrl + "/api/user/verify-reset-otp",
@@ -162,6 +177,8 @@ const Login = () => {
       }
     } catch (error) {
       toast.error(error.response?.data?.message || "Invalid OTP");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -171,6 +188,8 @@ const Login = () => {
     if (newPassword !== confirmPassword) {
       return toast.error("Passwords do not match");
     }
+    if (isSubmitting) return;
+    setIsSubmitting(true);
     try {
       const { data } = await axios.post(
         backendUrl + "/api/user/reset-password",
@@ -191,6 +210,8 @@ const Login = () => {
       }
     } catch (error) {
       toast.error(error.response?.data?.message || "Failed to reset password");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -370,17 +391,17 @@ const Login = () => {
             type={state === "Sign Up" && signupStep === 2 ? "button" : "submit"}
             onClick={state === "Sign Up" && signupStep === 2 ? handleSignupRegister : undefined}
             className={`w-full text-white py-3 rounded-lg font-semibold text-sm transition-all duration-300 mt-2 ${
-              state === "Sign Up" && signupStep === 2 && timer === 0
+              (state === "Sign Up" && signupStep === 2 && timer === 0) || isSubmitting
                 ? "bg-gray-400 cursor-not-allowed"
                 : "bg-[#0E5A4F] hover:bg-[#0c4a3f]"
             }`}
-            disabled={state === "Sign Up" && signupStep === 2 && timer === 0}
+            disabled={(state === "Sign Up" && signupStep === 2 && timer === 0) || isSubmitting}
           >
-            {state === "Sign Up"
+            {isSubmitting ? "Processing..." : (state === "Sign Up"
               ? signupStep === 1
                 ? "Send Verification Code"
                 : "Verify & Create Account"
-              : "Login"}
+              : "Login")}
           </button>
 
           {/* Toggle */}

@@ -18,6 +18,7 @@ const Appointment = () => {
   const [docSlots, setDocSlots] = useState([]);
   const [slotIndex, setSlotIndex] = useState(0);
   const [slotTime, setSlotTime] = useState("");
+  const [isBooking, setIsBooking] = useState(false);
 
   const fetchDoc = () => {
     const docInfo = doctors.find((doc) => doc._id === docId);
@@ -95,6 +96,9 @@ const Appointment = () => {
       toast.warn("Please login to book an appointment");
       return navigate("/login");
     }
+    if (isBooking) return;
+
+    setIsBooking(true);
     try {
       const date = docSlots[slotIndex][0].datetime;
       let day = date.getDate();
@@ -118,6 +122,8 @@ const Appointment = () => {
       toast.error(
         error.response?.data?.message || "Failed to book appointment"
       );
+    } finally {
+      setIsBooking(false);
     }
   };
 
@@ -235,9 +241,14 @@ const Appointment = () => {
             </div>
             <button
               onClick={bookAppointment}
-              className="bg-[#0E5A4F] text-white text-sm font-semibold px-12 py-3 rounded-lg my-6 cursor-pointer hover:bg-[#0c4a3f] transition-all"
+              disabled={isBooking}
+              className={`text-white text-sm font-semibold px-12 py-3 rounded-lg my-6 transition-all ${
+                isBooking 
+                  ? "bg-[#0E5A4F]/60 cursor-not-allowed" 
+                  : "bg-[#0E5A4F] cursor-pointer hover:bg-[#0c4a3f]"
+              }`}
             >
-              Book Appointment
+              {isBooking ? "Booking..." : "Book Appointment"}
             </button>
           </div>
         ) : (

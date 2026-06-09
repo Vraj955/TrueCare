@@ -5,6 +5,7 @@ const ConfirmModal = ({
   onCancel,
   confirmText = "Confirm",
   cancelText = "Cancel",
+  isLoading = false,
 }) => {
   const isCancel = title?.toLowerCase().includes("cancel");
 
@@ -16,17 +17,21 @@ const ConfirmModal = ({
         <div className="flex justify-center gap-4">
           <button
             onClick={onConfirm}
+            disabled={isLoading}
             className={`text-white px-6 py-2.5 rounded-lg font-semibold transition-all ${
-              isCancel
+              isLoading
+                ? "bg-gray-400 cursor-not-allowed"
+                : isCancel
                 ? "bg-red-600 hover:bg-red-700"
                 : "bg-[#0E5A4F] hover:bg-[#0c4a3f]"
             }`}
           >
-            {confirmText}
+            {isLoading ? "Processing..." : confirmText}
           </button>
           <button
             onClick={onCancel}
-            className="bg-[#F5F1E8] text-[#475467] px-6 py-2.5 rounded-lg font-semibold hover:bg-[#E9E9E9] transition-all"
+            disabled={isLoading}
+            className="bg-[#F5F1E8] text-[#475467] px-6 py-2.5 rounded-lg font-semibold hover:bg-[#E9E9E9] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {cancelText}
           </button>
