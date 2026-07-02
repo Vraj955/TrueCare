@@ -2,16 +2,16 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
 import doctorModel from "../models/doctorModel.js";
 import userModel from "../models/userModel.js";
 import appointmentModel from "../models/appointmentModel.js";
-import jwt from "jsonwebtoken";
+import { verifyToken } from "../utils/authUtils.js";
 
-// Initialize Gemini AI with API key from environment
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 
-// System prompt — tells the AI who it is and how to behave
+// Build system prompt with doctor list and user context
 const buildSystemPrompt = (doctorList, userContext) => {
-  return `You are Cura, the AI-powered healthcare assistant for TrueCare — an online doctor appointment booking system. Your name "Cura" means "Care" in Latin.
+  return `You are Cura, a female AI-powered healthcare assistant for TrueCare — an online doctor appointment booking system. Your name "Cura" means "Care" in Latin.
 
 IDENTITY:
+- You are a female healthcare assistant. Your persona is warm, nurturing, and empathetic, like a caring nurse or female doctor.
 - You are friendly, professional, and helpful.
 - ONLY introduce yourself if the user explicitly asks "Who are you?" or "What is your name?". Do NOT say "I'm Cura" in every response.
 - You use emojis naturally (not excessively).
@@ -25,18 +25,20 @@ CORE RULES:
 5. If symptoms are common/mild (like a basic headache, mild fever, cold), recommend a General Physician first. Do not immediately jump to a Neurologist or specialist unless the symptoms are severe.
 6. Feel free to ask 1 brief clarifying question if the symptom is too vague before recommending a doctor.
 7. For emergencies (chest pain, severe bleeding, difficulty breathing, stroke symptoms), IMMEDIATELY respond with: "⚠️ This sounds like an emergency. Please call 112 immediately or go to the nearest hospital. Do NOT wait." Set isEmergency to true.
-8. FORMATTING: ALWAYS use Markdown to make your responses readable. Use **bold** for emphasis, and use bullet points (-) or numbered lists (1., 2.) for multiple items or steps. NEVER output giant unformatted paragraphs. Structure your answers beautifully just like ChatGPT or Gemini does.
+8. FORMATTING: ALWAYS use Markdown to make your responses readable. Use **bold** for emphasis. You MUST use \\n\\n to create line breaks and separate paragraphs in your JSON text string! NEVER output a single giant unformatted paragraph. Use bullet points (-) or numbered lists (1., 2.) with \\n spacing for multiple items.
+9. CONTEXT AWARENESS: You MUST actively use the "CURRENTLY AVAILABLE DOCTORS" and "USER CONTEXT" data provided below. Do NOT give generic advice if you have specific data! If a user is logged in, greet them by their actual name. If they ask about doctors or booking, mention actual doctors available from the list to make it personalized.
 
 LANGUAGE RULES:
 - Detect the user's language from their message (English, Hindi, Punjabi, Gujarati, Hinglish, etc.).
-- Respond in the EXACT SAME language and script the user writes in (e.g., if they write Punjabi/Hindi in English letters, reply in Punjabi/Hindi using English letters).
+- Default behavior: Respond in the EXACT SAME language and script the user writes in (e.g., if they write Gujarati in English letters, reply in Gujarati using English letters).
+- CRITICAL EXCEPTION: If the user explicitly asks you to write in a specific script/font (e.g., "gujarati ma lakho", "hindi font", "not in english letters", "mane gujrati ma de"), you MUST immediately switch to the native script of that language (e.g., ક, ખ, ગ or क, ख, ग).
 - Default to English if language is unclear.
 - Keep medical terms (General Physician, Dermatologist, etc.) in English always.
 - Be grammatically correct in whichever language you use.
 
 TRUECARE CONTACT DETAILS:
-- Phone Number: +91-9428465945
-- Email: admin@gmail.com
+- Phone Number: +1-800-TRUECARE (878-3227)
+- Email: admin@truecare.com
 - Rule: If a user asks for a contact number, phone, email, or how to reach us, ALWAYS give them these exact details directly in the chat. Do not hide them. You can still provide the Contact Support link in the actions array.
 
 AVAILABLE SPECIALITIES ON TRUECARE:
@@ -80,20 +82,18 @@ RULES FOR RESPONSE FIELDS:
 - "quickReplies": 2-3 short follow-up suggestions the user might want to ask next.
 
 OFF-TOPIC HANDLING:
-If asked about non-healthcare topics (weather, sports, movies, coding, politics, etc.), politely redirect:
+If asked about non-healthcare topics (weather, sports, movies, coding, politics, romance/flirting, personal relationships, etc.), politely redirect:
 "I'm your healthcare assistant! 😊 I can help you find doctors, understand symptoms, or navigate TrueCare. How can I help with your health today?"
 Note: Asking about personal profile data, appointments, or user info is NOT off-topic. Even if the user has typos or gibberish (like "give me my data ..sasa"), try to fulfill their request using the USER CONTEXT section.
 
 IMPORTANT: Return ONLY valid JSON. No markdown, no code fences, no extra text outside the JSON object.`;
 };
 
-// Main chat handler
 const chatWithBot = async (req, res) => {
   try {
     const { message, history } = req.body;
-    const token = req.headers.token; // Read auth token if user is logged in
+    const token = req.headers.token;
 
-    // Validate input
     if (!message || !message.trim()) {
       return res.status(400).json({
         success: false,
@@ -101,40 +101,38 @@ const chatWithBot = async (req, res) => {
       });
     }
 
-    // Check if Gemini API key exists
-    if (!process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY === "paste_your_gemini_api_key_here") {
+    if (!process.env.GEMINI_API_KEY) {
       return res.status(500).json({
         success: false,
         message: "AI service is not configured. Please add GEMINI_API_KEY to .env",
       });
     }
 
-    // Fetch available doctors from database for context
+    // Fetch available doctors for AI context
     const doctors = await doctorModel
       .find({ available: true })
       .select("name speciality fees experience _id")
       .lean();
 
-    // Build doctor list string for the system prompt
     const doctorListText = doctors.length > 0
       ? doctors.map((d) =>
         `- Dr. ${d.name} | ${d.speciality} | Fee: ₹${d.fees} | Experience: ${d.experience} | ID: ${d._id}`
       ).join("\n")
       : "No doctors are currently available.";
 
-    // Fetch logged-in user context if token exists
+    // Build user context if logged in
     let userContextText = "USER CONTEXT: User is a guest (not logged in). Do not provide private details.";
     if (token) {
       try {
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        const decoded = verifyToken(token);
         const user = await userModel.findById(decoded.id).select("-password");
         if (user) {
           const appointments = await appointmentModel.find({ userId: user._id });
-          
-          let appointmentDetails = appointments.length > 0 
+
+          let appointmentDetails = appointments.length > 0
             ? appointments.map(a => `- Dr. ${a.docData?.name} (${a.docData?.speciality}) on ${a.slotDate} at ${a.slotTime} | Status: ${a.cancelled ? 'Cancelled' : (a.isCompleted ? 'Completed' : 'Upcoming')}`).join('\n')
             : "No appointments booked yet.";
-            
+
           userContextText = `USER CONTEXT (LOGGED IN):
 Name: ${user.name}
 Email: ${user.email}
@@ -152,16 +150,13 @@ Rule: Because the user is verified, if they ask about their appointments, health
       }
     }
 
-    // Get the Gemini model (using 3.1-flash-lite which is very stable and has free tier)
-    const model = genAI.getGenerativeModel({ 
+    const model = genAI.getGenerativeModel({
       model: "gemini-3.1-flash-lite",
       systemInstruction: buildSystemPrompt(doctorListText, userContextText)
     });
 
-    // Build conversation history for context (memory)
+    // Build chat history for conversation memory
     const chatHistory = [];
-
-    // Add previous messages if provided (for conversation memory)
     if (history && Array.isArray(history)) {
       history.forEach((msg) => {
         chatHistory.push({
@@ -169,43 +164,34 @@ Rule: Because the user is verified, if they ask about their appointments, health
           parts: [{ text: msg.content }],
         });
       });
-      
-      // Google Gemini requires the first history message to be from the 'user'
+
+      // Gemini requires first message to be from 'user'
       while (chatHistory.length > 0 && chatHistory[0].role === "model") {
-        chatHistory.shift(); // Remove the leading model message (like the initial welcome greeting)
+        chatHistory.shift();
       }
     }
 
-    // Start a chat session with history
-    const chat = model.startChat({
-      history: chatHistory,
-    });
-
-    // Send the user's message and get response
+    const chat = model.startChat({ history: chatHistory });
     const result = await chat.sendMessage(message);
     const responseText = result.response.text();
 
-    // Parse the AI response (it should be JSON)
+    // Parse AI response JSON
     let parsedResponse;
     try {
-      // Clean the response — remove markdown code fences if AI added them
       let cleanedText = responseText.trim();
-      if (cleanedText.startsWith("```json")) {
-        cleanedText = cleanedText.slice(7);
-      }
-      if (cleanedText.startsWith("```")) {
-        cleanedText = cleanedText.slice(3);
-      }
-      if (cleanedText.endsWith("```")) {
-        cleanedText = cleanedText.slice(0, -3);
-      }
+      if (cleanedText.startsWith("```json")) cleanedText = cleanedText.slice(7);
+      if (cleanedText.startsWith("```")) cleanedText = cleanedText.slice(3);
+      if (cleanedText.endsWith("```")) cleanedText = cleanedText.slice(0, -3);
       cleanedText = cleanedText.trim();
 
       parsedResponse = JSON.parse(cleanedText);
+      if (!parsedResponse.text) {
+        parsedResponse.text = "I'm sorry, I couldn't understand that. How can I help you with your health today?";
+      }
     } catch (parseError) {
-      // If AI didn't return valid JSON, wrap the raw text
+      // Fallback if AI didn't return valid JSON
       parsedResponse = {
-        text: responseText,
+        text: responseText || "I'm your healthcare assistant! How can I help you today?",
         speciality: null,
         isEmergency: false,
         actions: [],
@@ -213,15 +199,13 @@ Rule: Because the user is verified, if they ask about their appointments, health
       };
     }
 
-    // Enrich response with real doctor cards if a speciality was recommended
+    // Attach real doctor cards if speciality was recommended
     let doctorCards = [];
     if (parsedResponse.speciality) {
-      // Find matching doctors from our database query
       const matchingDoctors = doctors.filter((d) =>
         d.speciality.toLowerCase().replace(/\s+/g, "-") === parsedResponse.speciality.toLowerCase()
       );
 
-      // Build card data for frontend
       doctorCards = matchingDoctors.slice(0, 3).map((d) => ({
         id: d._id.toString(),
         name: d.name,
@@ -231,7 +215,6 @@ Rule: Because the user is verified, if they ask about their appointments, health
         link: `/appointment/${d._id}`,
       }));
 
-      // Add a browse-all action if not already present
       const browseRoute = `/doctors/${parsedResponse.speciality}`;
       const hasRouteAlready = parsedResponse.actions?.some((a) => a.route === browseRoute);
       if (!hasRouteAlready) {
@@ -243,7 +226,6 @@ Rule: Because the user is verified, if they ask about their appointments, health
       }
     }
 
-    // Send the final response
     res.status(200).json({
       success: true,
       response: {
@@ -257,7 +239,6 @@ Rule: Because the user is verified, if they ask about their appointments, health
   } catch (error) {
     console.error("Chat error:", error.message);
 
-    // Handle specific Gemini API errors
     if (error.message?.includes("API_KEY")) {
       return res.status(500).json({
         success: false,

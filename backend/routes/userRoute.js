@@ -39,7 +39,6 @@ userRouter.post("/send-reset-otp", sendResetOtpUser);
 userRouter.post("/verify-reset-otp", verifyResetOtpUser);
 userRouter.post("/reset-password", resetPasswordUser);
 
-// Secure Identifier Updates
 userRouter.post("/update-identifier-request", authUser, updateUserIdentifierRequest);
 userRouter.post("/update-identifier-verify", authUser, updateUserIdentifierVerify);
 

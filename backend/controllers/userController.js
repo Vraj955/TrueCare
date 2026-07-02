@@ -1,18 +1,23 @@
 import validator from "validator";
-import bcrypt from "bcrypt";
 import userModel from "../models/userModel.js";
 import doctorModel from "../models/doctorModel.js";
-import otpModel from "../models/otpModel.js";
-import jwt from "jsonwebtoken";
 import { v2 as cloudinary } from "cloudinary";
 import appointmentModel from "../models/appointmentModel.js";
+import {
+  hashPassword,
+  comparePassword,
+  generateToken,
+} from "../utils/authUtils.js";
+import { sendEmailSafe } from "../utils/emailHelper.js";
+import { normalizePhone } from "../utils/phoneUtils.js";
+import { cancelAppointmentWorkflow } from "../services/appointmentService.js";
+import { generateAndSaveOtp, verifyAndDeleteOtp } from "../services/otpService.js";
+import { requestPasswordReset, verifyPasswordResetOtp, resetPasswordWithToken } from "../services/passwordService.js";
 import {
   sendSignupEmail,
   sendLoginEmail,
   sendAppointmentEmail,
-  sendCancellationEmail,
   sendPaymentEmail,
-  sendOtpEmail,
   sendSignupOtpEmail,
   sendIdentifierUpdateOtpEmail,
 } from "../config/emailService.js";
@@ -20,17 +25,28 @@ import { sendOtpSms } from "../config/smsService.js";
 
 const MAX_USERS = 100;
 
-// ── helper: send emails safely without breaking main flow ────────
-const sendEmailSafe = async (fn) => {
-  if (process.env.EMAIL_ENABLED !== "true") return;
-  try {
-    await fn();
-  } catch (err) {
-    console.error("Email sending failed:", err.message);
+// Find user by email or 10-digit phone
+const findUserByIdentifier = async (identifier) => {
+  const isEmailInput = validator.isEmail(identifier);
+  const isPhoneInput = /^\d{10}$/.test(identifier);
+
+  if (!isEmailInput && !isPhoneInput) {
+    throw new Error(
+      "Please enter a valid email address or exactly 10-digit mobile number."
+    );
   }
+
+  let user;
+  if (isEmailInput) {
+    user = await userModel.findOne({ email: identifier });
+  } else {
+    user = await userModel.findOne({ phone: `+91${identifier}` });
+  }
+
+  return { user, isEmailInput, isPhoneInput };
 };
 
-// API to send OTP for signup
+// Step 1: Validate fields and send signup OTP
 const sendSignupOtp = async (req, res) => {
   try {
     const { name, email, phone, password, confirmPassword } = req.body;
@@ -65,14 +81,13 @@ const sendSignupOtp = async (req, res) => {
 
     let normalizedPhone = "";
     if (phone) {
-      const digits = phone.replace(/\D/g, "").slice(-10);
-      if (digits.length !== 10) {
+      normalizedPhone = normalizePhone(phone);
+      if (!normalizedPhone) {
         return res.status(400).json({
           success: false,
           message: "Please enter a valid 10-digit mobile number.",
         });
       }
-      normalizedPhone = `+91${digits}`;
     }
 
     if (password.length < 8) {
@@ -110,13 +125,9 @@ const sendSignupOtp = async (req, res) => {
       }
     }
 
-    // Generate and send OTP
-    const otp = String(Math.floor(100000 + Math.random() * 900000));
+    // Generate and save OTP
     const identifier = email || normalizedPhone; // Use email if available, else phone
-
-    // Save OTP to temp collection (clear any existing ones first to prevent stale OTP matching)
-    await otpModel.deleteMany({ identifier });
-    await otpModel.create({ identifier, otp });
+    const otp = await generateAndSaveOtp(identifier);
 
     if (email) {
       await sendEmailSafe(() =>
@@ -133,7 +144,7 @@ const sendSignupOtp = async (req, res) => {
   }
 };
 
-// API to register user (Step 2: Verify OTP and create account)
+// Step 2: Verify OTP and create account
 const registerUser = async (req, res) => {
   try {
     const { name, email, phone, password, otp } = req.body;
@@ -147,22 +158,20 @@ const registerUser = async (req, res) => {
 
     let normalizedPhone = "";
     if (phone) {
-      const digits = phone.replace(/\D/g, "").slice(-10);
-      normalizedPhone = `+91${digits}`;
+      normalizedPhone = normalizePhone(phone);
     }
 
     const identifier = email || normalizedPhone;
 
-    // Verify OTP
-    const validOtp = await otpModel.findOne({ identifier, otp });
-    if (!validOtp) {
+    const isValidOtp = await verifyAndDeleteOtp(identifier, otp);
+    if (!isValidOtp) {
       return res.status(400).json({
         success: false,
         message: "Invalid or expired OTP.",
       });
     }
 
-    // Double check email/phone existence just in case
+    // Double check uniqueness
     if (email) {
       const existingEmail = await userModel.findOne({ email });
       if (existingEmail) {
@@ -178,8 +187,7 @@ const registerUser = async (req, res) => {
     }
 
     // Hash password & create user
-    const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(password, salt);
+    const hashedPassword = await hashPassword(password);
 
     const userData = { name, password: hashedPassword };
     if (email) userData.email = email;
@@ -188,10 +196,7 @@ const registerUser = async (req, res) => {
     const newUser = new userModel(userData);
     const user = await newUser.save();
 
-    // Delete OTP record since it's used
-    await otpModel.deleteOne({ _id: validOtp._id });
-
-    const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET);
+    const token = generateToken({ id: user._id });
 
     // Send Welcome Email if email is available
     if (email) {
@@ -206,7 +211,6 @@ const registerUser = async (req, res) => {
   }
 };
 
-// API for user login
 const loginUser = async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -218,24 +222,7 @@ const loginUser = async (req, res) => {
       });
     }
 
-    // determine if identifier is email or phone
-    let user;
-    const isEmailInput = validator.isEmail(email);
-    const isPhoneInput = /^\d{10}$/.test(email);
-
-    if (!isEmailInput && !isPhoneInput) {
-      return res.status(400).json({
-        success: false,
-        message: "Please enter a valid email address or exactly 10-digit mobile number.",
-      });
-    }
-
-    if (isEmailInput) {
-      user = await userModel.findOne({ email });
-    } else {
-      // treat as phone — normalize to +91 format
-      user = await userModel.findOne({ phone: `+91${email}` });
-    }
+    const { user } = await findUserByIdentifier(email);
 
     if (!user) {
       return res.status(404).json({
@@ -244,7 +231,7 @@ const loginUser = async (req, res) => {
       });
     }
 
-    const isMatch = await bcrypt.compare(password, user.password);
+    const isMatch = await comparePassword(password, user.password);
 
     if (!isMatch) {
       return res.status(401).json({
@@ -253,9 +240,8 @@ const loginUser = async (req, res) => {
       });
     }
 
-    const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET);
+    const token = generateToken({ id: user._id });
 
-    // ✅ Login email
     if (user.email) {
       await sendEmailSafe(() =>
         sendLoginEmail({ userName: user.name, userEmail: user.email }),
@@ -268,7 +254,6 @@ const loginUser = async (req, res) => {
   }
 };
 
-// API to get user details
 const getUserProfile = async (req, res) => {
   try {
     const { userId } = req.user;
@@ -284,7 +269,6 @@ const getUserProfile = async (req, res) => {
   }
 };
 
-// API for update user profile
 const updateUserProfile = async (req, res) => {
   try {
     const { userId } = req.user;
@@ -307,9 +291,23 @@ const updateUserProfile = async (req, res) => {
 
     await userModel.findByIdAndUpdate(userId, userData);
 
+    // Sync the updated name/address to all historical appointments to prevent the "old name" issue
+    await appointmentModel.updateMany(
+      { userId },
+      { 
+        $set: { 
+          "userData.name": name,
+          "userData.address": JSON.parse(address),
+          "userData.dob": dob,
+          "userData.gender": gender
+        } 
+      }
+    );
+
     if (imgFile) {
       const imgUpload = await cloudinary.uploader.upload(imgFile.path, {
         resource_type: "image",
+        folder: process.env.CLOUDINARY_FOLDER,
       });
       const imgURL = imgUpload.secure_url;
       await userModel.findByIdAndUpdate(userId, { image: imgURL });
@@ -321,7 +319,7 @@ const updateUserProfile = async (req, res) => {
   }
 };
 
-// API to request updating Email or Phone (Sends OTP)
+// Send OTP to verify new email/phone before updating
 const updateUserIdentifierRequest = async (req, res) => {
   try {
     const { userId } = req.user;
@@ -357,12 +355,7 @@ const updateUserIdentifierRequest = async (req, res) => {
 
     const user = await userModel.findById(userId);
 
-    // Generate and send OTP
-    const otp = String(Math.floor(100000 + Math.random() * 900000));
-
-    // Save OTP to temp collection (clear any existing ones first)
-    await otpModel.deleteMany({ identifier: normalizedIdentifier });
-    await otpModel.create({ identifier: normalizedIdentifier, otp });
+    const otp = await generateAndSaveOtp(normalizedIdentifier);
 
     if (isEmailInput) {
       await sendEmailSafe(() =>
@@ -378,7 +371,7 @@ const updateUserIdentifierRequest = async (req, res) => {
   }
 };
 
-// API to verify OTP and update Identifier
+// Verify OTP and update email/phone
 const updateUserIdentifierVerify = async (req, res) => {
   try {
     const { userId } = req.user;
@@ -391,24 +384,13 @@ const updateUserIdentifierVerify = async (req, res) => {
     const isEmailInput = validator.isEmail(newIdentifier);
     const normalizedIdentifier = isEmailInput ? newIdentifier : `+91${newIdentifier}`;
 
-    const otpRecord = await otpModel.findOne({ identifier: normalizedIdentifier });
-
-    if (!otpRecord) {
+    const isValidOtp = await verifyAndDeleteOtp(normalizedIdentifier, otp);
+    if (!isValidOtp) {
       return res.status(400).json({
         success: false,
-        message: "OTP has expired or is invalid.",
+        message: "OTP has expired or is incorrect.",
       });
     }
-
-    if (otpRecord.otp !== otp) {
-      return res.status(400).json({
-        success: false,
-        message: "Incorrect OTP.",
-      });
-    }
-
-    // Delete the OTP immediately to prevent reuse
-    await otpModel.deleteOne({ _id: otpRecord._id });
 
     // Update the user
     if (isEmailInput) {
@@ -423,7 +405,6 @@ const updateUserIdentifierVerify = async (req, res) => {
   }
 };
 
-// API to book an appointment
 const bookAppointment = async (req, res) => {
   try {
     const { userId } = req.user;
@@ -473,7 +454,6 @@ const bookAppointment = async (req, res) => {
     const newAppointment = new appointmentModel(appointmentData);
     await newAppointment.save();
 
-    // ✅ Booking confirmation email
     await sendEmailSafe(() =>
       sendAppointmentEmail({
         userName: userData.name,
@@ -498,7 +478,6 @@ const bookAppointment = async (req, res) => {
   }
 };
 
-// API to get all appointments of a user
 const listAppointment = async (req, res) => {
   try {
     const { userId } = req.user;
@@ -510,7 +489,6 @@ const listAppointment = async (req, res) => {
   }
 };
 
-// API to cancel an appointment
 const cancelAppointment = async (req, res) => {
   try {
     const { userId } = req.user;
@@ -524,7 +502,6 @@ const cancelAppointment = async (req, res) => {
       });
     }
 
-    // verify appointment user
     if (appointmentData.userId.toString() !== userId) {
       return res.status(403).json({
         success: false,
@@ -532,39 +509,7 @@ const cancelAppointment = async (req, res) => {
       });
     }
 
-    // cancel appointment
-    await appointmentModel.findByIdAndUpdate(appointmentId, {
-      cancelled: true,
-    });
-
-    // releasing doctor slot
-    const { docId, slotDate, slotTime } = appointmentData;
-    const doctorData = await doctorModel.findById(docId).select("-password");
-    if (doctorData) {
-      let slots_booked = doctorData.slots_booked;
-      if (slots_booked[slotDate]) {
-        slots_booked[slotDate] = slots_booked[slotDate].filter(
-          (time) => time !== slotTime,
-        );
-        await doctorModel.findByIdAndUpdate(docId, { slots_booked });
-      }
-    }
-
-    const userData = await userModel.findById(userId).select("-password");
-
-    // ✅ Cancellation email — with refund note if payment was done
-    await sendEmailSafe(() =>
-      sendCancellationEmail({
-        userName: userData.name,
-        userEmail: userData.email,
-        docName: appointmentData.docData.name,
-        speciality: appointmentData.docData.speciality,
-        slotDate,
-        slotTime,
-        fees: appointmentData.amount,
-        paymentDone: appointmentData.payment, // true → refund note shown
-      }),
-    );
+    await cancelAppointmentWorkflow(appointmentId);
 
     res.status(200).json({ success: true, message: "Appointment cancelled." });
   } catch (error) {
@@ -572,7 +517,6 @@ const cancelAppointment = async (req, res) => {
   }
 };
 
-// API to make payment of an appointment
 const makePayment = async (req, res) => {
   try {
     const { userId } = req.user;
@@ -601,7 +545,6 @@ const makePayment = async (req, res) => {
       });
     }
 
-    // verify appointment user
     if (appointmentData.userId.toString() !== userId) {
       return res.status(403).json({
         success: false,
@@ -609,13 +552,11 @@ const makePayment = async (req, res) => {
       });
     }
 
-    // Mark appointment as paid
     appointmentData.payment = true;
     await appointmentData.save();
 
     const userData = await userModel.findById(userId).select("-password");
 
-    // ✅ Payment received email
     await sendEmailSafe(() =>
       sendPaymentEmail({
         userName: userData.name,
@@ -634,10 +575,10 @@ const makePayment = async (req, res) => {
   }
 };
 
-// API to send OTP for forgot password (user)
+// Forgot password — send OTP
 const sendResetOtpUser = async (req, res) => {
   try {
-    const { email } = req.body; // 'email' field is used for both email and phone from frontend state
+    const { email } = req.body;
 
     if (!email) {
       return res
@@ -645,53 +586,17 @@ const sendResetOtpUser = async (req, res) => {
         .json({ success: false, message: "Email or mobile number is required." });
     }
 
-    let user;
-    const isEmailInput = validator.isEmail(email);
-    const isPhoneInput = /^\d{10}$/.test(email);
-
-    if (!isEmailInput && !isPhoneInput) {
-      return res.status(400).json({
-        success: false,
-        message: "Please enter a valid email address or exactly 10-digit mobile number.",
-      });
-    }
-
-    if (isEmailInput) {
-      user = await userModel.findOne({ email });
-    } else {
-      user = await userModel.findOne({ phone: `+91${email}` });
-    }
-
-    if (!user) {
-      return res
-        .status(404)
-        .json({ success: false, message: "No account found with this email or mobile number." });
-    }
-
-    // generate 6 digit OTP
-    const otp = String(Math.floor(100000 + Math.random() * 900000));
-    const expiry = Date.now() + 90 * 1000; // 90 seconds (1:30)
-
-    await userModel.findByIdAndUpdate(user._id, {
-      resetOtp: otp,
-      resetOtpExpiry: expiry,
-    });
-
-    if (isEmailInput && user.email) {
-      await sendEmailSafe(() =>
-        sendOtpEmail({ userName: user.name, userEmail: user.email, otp }),
-      );
-    } else if (!isEmailInput && user.phone) {
-      await sendOtpSms({ phone: user.phone, otp });
-    }
-
+    await requestPasswordReset(userModel, email);
     res.status(200).json({ success: true, message: "OTP sent successfully." });
   } catch (error) {
+    if (error.message.includes("No account found")) {
+      return res.status(404).json({ success: false, message: error.message });
+    }
     res.status(400).json({ success: false, message: error.message });
   }
 };
 
-// API to verify OTP and return resetToken (user)
+// Forgot password — verify OTP
 const verifyResetOtpUser = async (req, res) => {
   try {
     const { email, otp } = req.body;
@@ -702,58 +607,17 @@ const verifyResetOtpUser = async (req, res) => {
         .json({ success: false, message: "Email/Mobile and OTP are required." });
     }
 
-    let user;
-    const isEmailInput = validator.isEmail(email);
-    const isPhoneInput = /^\d{10}$/.test(email);
-
-    if (!isEmailInput && !isPhoneInput) {
-      return res.status(400).json({
-        success: false,
-        message: "Please enter a valid email address or exactly 10-digit mobile number.",
-      });
-    }
-
-    if (isEmailInput) {
-      user = await userModel.findOne({ email });
-    } else {
-      user = await userModel.findOne({ phone: `+91${email}` });
-    }
-
-    if (!user) {
-      return res
-        .status(404)
-        .json({ success: false, message: "No account found with this email or mobile number." });
-    }
-
-    if (user.resetOtp !== otp) {
-      return res.status(400).json({ success: false, message: "Invalid OTP." });
-    }
-
-    if (Date.now() > user.resetOtpExpiry) {
-      return res.status(400).json({
-        success: false,
-        message: "OTP has expired. Please request a new one.",
-      });
-    }
-
-    // ✅ OTP correct — generate short-lived reset token
-    const resetToken = jwt.sign({ id: user._id }, process.env.JWT_SECRET, {
-      expiresIn: "10m",
-    });
-
-    // delete OTP immediately — one time use only
-    await userModel.findByIdAndUpdate(user._id, {
-      resetOtp: "",
-      resetOtpExpiry: 0,
-    });
-
+    const resetToken = await verifyPasswordResetOtp(userModel, email, otp);
     res.status(200).json({ success: true, resetToken });
   } catch (error) {
+    if (error.message.includes("No account found")) {
+      return res.status(404).json({ success: false, message: error.message });
+    }
     res.status(400).json({ success: false, message: error.message });
   }
 };
 
-// API to reset password using resetToken (user)
+// Forgot password — set new password
 const resetPasswordUser = async (req, res) => {
   try {
     const { resetToken, newPassword } = req.body;
@@ -764,32 +628,8 @@ const resetPasswordUser = async (req, res) => {
         .json({ success: false, message: "All fields are required." });
     }
 
-    // verify reset token
-    let decoded;
-    try {
-      decoded = jwt.verify(resetToken, process.env.JWT_SECRET);
-    } catch {
-      return res.status(400).json({
-        success: false,
-        message: "Reset session expired. Please start again.",
-      });
-    }
-
-    if (newPassword.length < 8) {
-      return res.status(400).json({
-        success: false,
-        message: "Password must be at least 8 characters.",
-      });
-    }
-
-    const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(newPassword, salt);
-
-    await userModel.findByIdAndUpdate(decoded.id, { password: hashedPassword });
-
-    res
-      .status(200)
-      .json({ success: true, message: "Password reset successfully." });
+    await resetPasswordWithToken(userModel, resetToken, newPassword);
+    res.status(200).json({ success: true, message: "Password reset successfully." });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });
   }
