@@ -1,316 +1,275 @@
-# 🏥 TrueCare: Doctor Appointment System
-
-[![License: ISC](https://img.shields.io/badge/License-ISC-blue.svg)](https://opensource.org/licenses/ISC)
-[![Backend CI](https://img.shields.io/badge/Backend-Node.js-green)]()
-[![Frontend CI](https://img.shields.io/badge/Frontend-React-blue)]()
-[![MongoDB Atlas](https://img.shields.io/badge/Cloud_DB-MongoDB_Atlas-green)]()
-
+# 🏥 TrueCare: Healthcare Management System
 ---
 
 ## 📌 Project Overview
+**TrueCare** is a comprehensive, enterprise-grade healthcare management platform built on the **MERN Stack** (MongoDB, Express.js v5, React.js, Node.js). Designed to streamline hospital operations, it bridges the gap between patients seeking medical care, doctors managing their schedules, and administrators overseeing the platform.
 
-**TrueCare** is a full-stack web application built using the **MERN Stack** (MongoDB, Express.js, React.js, Node.js). It is designed to streamline the process of booking medical appointments online. 
-
-Whether you are a **Patient** looking for a specialist, a **Doctor** managing your schedule, or an **Admin** overseeing the platform, TrueCare provides a dedicated and secure portal for you.
-
-TrueCare features **Two-Step OTP Verification**, **Identifier-Agnostic Login (Email or SMS)**, **Dual-Control Profile Updates with Admin Approval**, and **Professional Email Notifications**.
+The system is organized into a highly scalable, multi-client architecture:
+- **Patient Portal:** A public-facing web app for patients to discover doctors, book appointments, and consult an AI assistant.
+- **Staff Portal:** A secure, dual-role dashboard dynamically rendering interfaces for both Doctors (to manage schedules) and Administrators (to manage the platform).
+- **RESTful API Backend:** A Node.js server handling authentication, data integrity, third-party integrations, and AI processing.
 
 ---
 
-## 📋 Table of Contents
+## 📸 User Interface (UI) 
 
-1. [Key Features](#-key-features)
-2. [Security & Authentication](#-security--authentication)
-3. [Tech Stack](#-tech-stack)
-4. [Project Structure](#-project-structure)
-5. [Installation & Setup](#-installation--setup-guide)
-6. [API Reference](#-api-reference)
-7. [Testing & Deployment](#-testing--deployment)
+### 🧑‍⚕️ Patient Portal
+
+#### 1. Home & Discovery
+> Modern landing page allowing patients to dynamically filter doctors by specialty.
+
+![Patient Home 1](./screenshots/patient-home_1.png)
+
+#### 2. Top Doctors Directory
+> Responsive grid of all available doctors with real-time status indicators.
+
+![Patient Home 2](./screenshots/patient-home_2.png)
+
+#### 3. "Cura" AI Chatbot
+> Context-aware Gemini AI providing medical guidance in multiple regional languages.
+
+![Cura AI](./screenshots/cura-ai.png)
+
+#### 4. Live Booking System
+> Conflict-free real-time slot selection UI that prevents double-booking.
+
+![Appointment Booking](./screenshots/appointment-booking.png)
+
+#### 5. My Appointments
+> Centralized hub for patients to view, pay for, and manage upcoming consultations.
+
+![My Appointments](./screenshots/my-appointments.png)
+
+#### 6. Secure Profile Management
+> Profile management with Cloudinary image uploads and multi-factor OTP updates.
+
+![Patient Profile](./screenshots/my-profile.png)
+
+---
+
+### 🩺 Doctor Dashboard
+
+#### 7. Private Doctor Dashboard
+> Private dashboard where doctors track their earnings and manage their daily schedule.
+
+![Doctor Dashboard](./screenshots/docter-dashboard.png)
+
+#### 8. Doctor Profile
+> Interface for doctors to view their current public-facing platform data.
+
+![Doctor Profile](./screenshots/docter-profile.png)
+
+#### 9. Profile Update Requests
+> Secure mechanism for doctors to submit fee or credential changes for admin approval.
+
+![Apply for Approval](./screenshots/apply-for-approve.png)
+
+---
+
+### 🛡️ Admin Dashboard
+
+#### 10. Global Admin Dashboard
+> High-level analytics showing global statistics, revenue, and active appointments.
+
+![Admin Dashboard](./screenshots/admin-dashboard.png)
+
+#### 11. Doctor Onboarding
+> Secure form for administrators to directly onboard new medical professionals.
+
+![Add Doctor](./screenshots/Add-docter.png)
+
+#### 12. Doctor Roster
+> Global view allowing admins to instantly toggle doctor platform availability.
+
+![All Doctors](./screenshots/all-docter.png)
+
+#### 13. Profile Moderation Queue
+> The administrative approval queue where admins review and approve doctor profile modifications.
+
+![Update Requests](./screenshots/update-requests.png)
 
 ---
 
 ## 🚀 Key Features
 
-### 👤 **Patient (User) Experience**
-- **Smart Registration:** A 2-step OTP-secured signup process ensures that only verified users can create accounts.
-- **Universal Login:** Log in using either your registered **Email Address** or your **10-digit Mobile Number**.
-- **Password Recovery:** Request a 6-digit OTP to your email or phone to securely reset a forgotten password.
-- **Profile Management:** Users can upload and update their profile photos (hosted on Cloudinary).
-- **Booking Engine:** Browse specialists, book an appointment slot, view upcoming visits, or cancel easily.
-- **Secure Payments:** Seamless mock online payment processing integration.
-- **Confirmation Modals:** User-friendly confirmation dialogs before destructive actions like cancellation.
+### 👤 Patient Experience (Patient Portal)
+- **Intelligent Doctor Discovery:** Filter and browse available doctors by specialty in real-time.
+- **Conflict-Free Booking:** Live appointment scheduling with UI transaction locks to prevent double-booking.
+- **OTP-Verified Registration:** Two-step signup flow — validates via Email/SMS OTP before account creation.
+- **Forgot Password:** Secure 3-step reset flow (send OTP → verify → set new password) via email or mobile.
+- **Secure Identifier Updates:** Patients can change their registered email or phone number only after OTP verification on the new contact method.
+- **Payment Processing:** In-app payment confirmation with automated email receipts.
+- **"Cura" AI Assistant:** A built-in Google Gemini-powered chatbot that provides context-aware guidance and dynamically switches to regional languages (e.g., Gujarati, Hindi).
+- **Profile Management:** Securely upload profile images (via Cloudinary) and manage demographic data.
 
-### 🩺 **Doctor Portal**
-- **Universal Login:** Secure, identifier-agnostic login (Email or Mobile) with unified `+91` phone normalization.
-- **Appointment Management:** View patient history, mark appointments as completed, or cancel them with automated email notifications to patients.
-- **Dual-Control Profile Updates:** Doctors can request changes to their professional data (Name, Degree, Fees, Speciality, etc.), but updates only go live after **Admin Approval**.
-- **OTP-Secured Contact Changes:** Updating Email or Phone requires OTP verification first, preventing unauthorized identity changes.
-- **Reason for Update:** Doctors can attach a written note explaining why they are requesting changes, giving admins the context they need for faster decisions.
-- **Availability Toggle:** Instant on/off toggle for appointment availability (no approval required).
-- **Analytics Dashboard:** Personalized dashboard summarizing total earnings, total patients, and upcoming appointments.
+### 🩺 Medical Staff (Doctor Portal)
+- **Practice Analytics:** Private dashboard tracking total patients, earnings, and upcoming consultations.
+- **Appointment Execution:** Mark appointments as Completed or Cancelled to automatically synchronize the global schedule.
+- **Profile Moderation (Dual-Control):** Doctors can instantly toggle their own availability, but changes to fees, degree, or other credentials are routed to a pending admin-approval queue — ensuring platform integrity.
+- **Forgot Password:** Full 3-step OTP-based password recovery, identical to patient flow.
+- **OTP-Verified Contact Changes:** Doctors update email/phone through the same secure OTP verification pipeline.
 
-### 🛠️ **Admin Portal**
-- **Centralized Control:** Role-restricted admin authentication via hidden `.env` credentials.
-- **Doctor Onboarding:** Add new doctors to the platform, complete with image uploads, specialty assignments, and fee setting.
-- **Profile Update Approval Queue:** Review, compare (old vs. new data), approve, or reject doctor profile change requests with a single click.
-- **Doctor's Note Visibility:** Admins can see the reason/note provided by the doctor for each update request.
-- **Platform Management:** Toggle doctor availability globally and manage system compliance.
-- **Appointment Oversight:** View and cancel appointments across the entire platform.
-- **Global Dashboard:** Comprehensive analytics for all system appointments, total hospital revenue, and doctor performance.
+### 🛡️ Platform Administration (Admin Portal)
+- **Doctor Onboarding:** Directly add new medical professionals to the platform with Cloudinary image uploads.
+- **Global Oversight:** View and manage all appointments across the system.
+- **Quality Control:** Review, approve, or reject profile update requests submitted by doctors.
+- **System Analytics:** Track global revenue, total patient count, and system health in real-time.
 
-### 📧 **Automated Email Notifications**
-- **OTP Emails:** Professional, branded OTP emails for signup, password reset, and contact changes.
-- **Appointment Emails:** Booking confirmation, completion summary, and cancellation notices.
-- **Profile Update Workflow Emails:**
-  - **Request Received:** Sent to the doctor with a comparison table of current vs. requested data and their reason for the change.
-  - **Approval Notification:** Sent when admin approves the update.
-  - **Rejection Notification:** Sent when admin declines the update.
+### 🔐 Security & Engineering
+- **Stateless Authentication:** Role-based access control (RBAC) powered by JSON Web Tokens (JWT) with three distinct middleware guards (`authAdmin`, `authDoctor`, `authUser`).
+- **Multi-Factor Verification:** Integrated Twilio (SMS) and Nodemailer (Email) for OTP verification during signup, password resets, and sensitive profile updates.
+- **11 Branded Email Templates:** Professional HTML email notifications for every lifecycle event — signup, login alerts, booking confirmations, cancellations, payment receipts, OTP codes, and admin moderation verdicts.
+- **NoSQL Data Synchronization:** `updateMany()` synchronizers ensure that when a patient or doctor changes their name, all historical appointment records are retroactively updated, preventing stale data in the UI.
+- **Graceful Degradation:** All email calls are wrapped in `sendEmailSafe()` — SMTP failures are caught and logged without crashing the server or blocking the user.
+- **Anti-Spam State Management:** Advanced React state locking (`isProcessing`) ensures absolute transactional safety during high-latency API calls.
 
 ---
 
-## 🔐 Security & Authentication
-
-TrueCare implements secure authentication using the following methods:
-
-1. **Ephemeral OTP Storage (Self-Destructing Data):** 
-   TrueCare uses a dedicated `otpModel` collection with MongoDB's **TTL (Time-To-Live) indexes**. OTPs automatically self-destruct after 5 minutes.
-2. **Zero Junk Accounts:** 
-   The main `userModel` is only updated *after* a successful OTP verification, preventing bots from creating fake accounts.
-3. **Dynamic Notification Routing (Twilio & Nodemailer):** 
-   The system detects user input and routes OTPs via **Email (Nodemailer)** or **SMS (Twilio)** accordingly.
-4. **Dual-Control Profile Security:**
-   Sensitive doctor profile changes require **Admin Approval** before going live. Contact changes (Email/Phone) additionally require **OTP verification** before the request is even submitted.
-5. **Unified Phone Normalization:**
-   All phone numbers are automatically normalized to `+91` format. Login queries use `$or` search to handle both raw and normalized formats seamlessly.
-6. **Strict Input Validation:** 
-   Custom Regex enforces 10-digit mobile formats and standard email syntax across all endpoints.
-7. **JWT & Bcrypt Encryption:** 
-   Passwords are hashed with **bcrypt**. Sessions use stateless **JSON Web Tokens (JWT)**.
-8. **Safe Email Handling:**
-   All email functions are wrapped in `sendEmailSafe()` to prevent SMTP failures from crashing the application.
+## 🛠️ Technology Stack
+- **Frontend Core:** React.js (Vite), Tailwind CSS, React Router DOM
+- **Backend Core:** Node.js, Express.js v5
+- **Database:** MongoDB, Mongoose (ODM)
+- **Integrations:** Google Gemini AI, Cloudinary (Image Hosting), Twilio (SMS), Nodemailer
+- **State & Data Fetching:** React Context API, Axios
 
 ---
 
-## 🛠️ Tech Stack
-
-### **Backend (Server)**
-- **Runtime:** Node.js
-- **Framework:** Express.js
-- **Database:** MongoDB & Mongoose ORM
-- **Security:** JSON Web Tokens (JWT), bcrypt, Validator
-- **Integrations:** Twilio (SMS), Nodemailer (Email), Cloudinary (Cloud Image Hosting)
-- **File Handling:** Multer (Middleware for image uploads)
-
-### **Frontend (Patient & Admin Web Apps)**
-- **Framework:** React.js
-- **Build Tool:** Vite (for lightning-fast compilation)
-- **Styling:** Tailwind CSS (Utility-first, fully responsive design)
-- **Networking:** Axios (HTTP client for API requests)
-- **Routing:** React Router DOM
-- **UX Enhancements:** React Toastify (for elegant popup notifications)
-
----
-
-## 📁 Project Structure
-
-TrueCare is organized as a "Monorepo" containing three separate main applications:
-
+## 📂 Architecture & Directory Structure
 ```text
-📦 TRUECARE
-├── backend/                  # The Express/Node API Server
-│   ├── config/               # Cloudinary, MongoDB, Twilio, Email Service setups
-│   │   ├── cloudinary.js     # Cloudinary image hosting config
-│   │   ├── emailService.js   # All email templates (OTP, Booking, Profile Updates)
-│   │   ├── mongodb.js        # Database connection
-│   │   └── smsService.js     # Twilio SMS integration
-│   ├── controllers/          # Business logic for Admin, Doctor, and User
-│   │   ├── adminController.js    # Admin operations & profile update approvals
-│   │   ├── doctorController.js   # Doctor auth, appointments & dual-control updates
-│   │   └── userController.js     # Patient auth, bookings & profile management
-│   ├── middlewares/          # Role-based auth guards & Multer upload logic
-│   ├── models/               # Database Schemas
-│   │   ├── appointmentModel.js   # Appointment booking data
-│   │   ├── doctorModel.js        # Doctor profiles & credentials
-│   │   ├── doctorUpdateModel.js  # Pending profile update requests (audit trail)
-│   │   ├── otpModel.js           # Ephemeral OTP storage with TTL auto-delete
-│   │   └── userModel.js          # Patient profiles & credentials
-│   ├── routes/               # URL endpoint definitions
-│   │   ├── adminRoute.js     # Admin-only endpoints
-│   │   ├── doctorRoute.js    # Doctor portal endpoints
-│   │   └── userRoute.js      # Patient endpoints
-│   └── server.js             # The main server entry point
-│
-├── frontend/                 # The Patient-Facing React Application
-│   ├── src/components/       # Reusable UI (Navbar, Hero, Doctor Cards, Modals)
-│   ├── src/context/          # Global State (AppContext)
-│   └── src/pages/            # Full Pages (Home, Login, Profile, Appointments)
-│
-└── admin-portal/             # The Dashboard React App for Admins & Doctors
-    ├── src/layouts/          # Layout wrappers (AdminLayout, DoctorLayout)
-    ├── src/context/          # AdminContext & DoctorContext
-    └── src/pages/
-        ├── admin/            # Admin Views (Dashboard, Add Doctor, Update Requests)
-        ├── auth/             # Login, NotAuthorized, NotFound
-        └── doctor/           # Doctor Views (Dashboard, Appointments, Profile)
+TrueCare/
+├── backend/                  # The API Server (Node.js/Express)
+├── patient-portal/           # The Patient Website (React/Vite)
+├── staff-portal/             # The Dual-Role Dashboard for Admins & Doctors (React/Vite)
+└── screenshots/              # UI Gallery for documentation
 ```
+*(Note: Detailed feature documentation can be found in the README.md files inside each respective directory).*
 
 ---
 
-## 🔧 Complete Installation & Setup Guide
+## 🌐 Core API Endpoints
 
-Follow these steps exactly to run TrueCare on your local machine.
+### Patient Routes (`/api/user`)
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `POST` | `/send-signup-otp` | Send OTP to verify email/phone before registration |
+| `POST` | `/register` | Verify OTP and create account |
+| `POST` | `/login` | Authenticate via email or 10-digit mobile number |
+| `GET` | `/get-profile` | Fetch authenticated user's profile |
+| `POST` | `/update-profile` | Update demographics and profile image (multipart) |
+| `POST` | `/book-appointment` | Schedule a new appointment |
+| `GET` | `/appointments` | Fetch booking history |
+| `POST` | `/cancel-appointment` | Cancel an upcoming appointment |
+| `POST` | `/make-payment` | Confirm payment for an appointment |
+| `POST` | `/send-reset-otp` | Request password reset OTP |
+| `POST` | `/verify-reset-otp` | Validate reset OTP and receive a reset token |
+| `POST` | `/reset-password` | Set new password using verified reset token |
+| `POST` | `/update-identifier-request` | Send OTP to verify a new email or phone |
+| `POST` | `/update-identifier-verify` | Confirm OTP and update contact method |
 
-### 1. Prerequisites
-You must have the following installed or set up:
-- [Node.js](https://nodejs.org/) (v16 or higher)
-- [MongoDB Atlas Account](https://www.mongodb.com/cloud/atlas) (For your database)
-- [Cloudinary Account](https://cloudinary.com/) (For image hosting)
-- [Twilio Account](https://www.twilio.com/) (For SMS - Optional, can be disabled)
+### Doctor Routes (`/api/doctor`)
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/list` | Public — fetch all doctors for patient browsing |
+| `POST` | `/login` | Authenticate via email or mobile number |
+| `GET` | `/appointments` | Fetch appointments assigned to logged-in doctor |
+| `POST` | `/complete-appointment` | Mark an appointment as completed |
+| `POST` | `/cancel-appointment` | Cancel an assigned appointment |
+| `GET` | `/dashboard` | Fetch earnings and practice analytics |
+| `GET` | `/profile` | Fetch doctor's private profile |
+| `POST` | `/update-profile` | Availability updates instantly; other fields route to admin approval (multipart) |
+| `POST` | `/send-reset-otp` | Request password reset OTP |
+| `POST` | `/verify-reset-otp` | Validate reset OTP and receive a reset token |
+| `POST` | `/reset-password` | Set new password using verified reset token |
+| `POST` | `/update-identifier-request` | Send OTP to verify a new email or phone |
+| `POST` | `/update-identifier-verify` | Confirm OTP and update contact method |
 
-### 2. Clone the Repository
+### Admin Routes (`/api/admin`)
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `POST` | `/login` | Admin authentication |
+| `POST` | `/add-doctor` | Onboard a new doctor (multipart/form-data) |
+| `GET` | `/all-doctors` | Fetch all registered doctors |
+| `POST` | `/change-availability` | Toggle a doctor's platform availability |
+| `GET` | `/appointments` | Retrieve all global appointments |
+| `POST` | `/cancel-appointment` | Cancel any appointment |
+| `GET` | `/dashboard` | Aggregated platform statistics |
+| `GET` | `/update-requests` | Fetch pending doctor profile update requests |
+| `POST` | `/approve-update` | Approve a profile modification |
+| `POST` | `/reject-update` | Reject a profile modification |
+
+### AI Chatbot Route (`/api/chat`)
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `POST` | `/` | Send prompt to Gemini AI — accepts optional JWT for personalized context (user data, appointment history) |
+
+---
+
+## 🔧 Installation & Setup Guide
+
+### 1. Clone the repository:
 ```bash
 git clone https://github.com/Vraj955/TrueCare.git
 cd TrueCare
 ```
 
-### 3. Backend Setup
-Open a terminal and navigate to the backend folder:
+### 2. Backend Setup:
+Open a terminal and navigate to the backend directory:
 ```bash
 cd backend
 npm install
 ```
-
-Create a file named `.env` inside the `backend` folder and paste this configuration:
+Create a `.env` file inside the `backend` folder:
 ```env
-# Server Config
 PORT=8000
-MONGODB_URI="mongodb+srv://<your_username>:<your_password>@cluster0.mongodb.net"
-JWT_SECRET="make_up_a_random_secret_password_here"
-
-# Cloudinary Config (For profile pictures)
+MONGODB_URI="mongodb+srv://<username>:<password>@cluster0.mongodb.net"
+JWT_SECRET="your_random_secret_key"
 CLOUDINARY_NAME="your_cloudinary_name"
 CLOUDINARY_API_KEY="your_api_key"
 CLOUDINARY_API_SECRET="your_api_secret"
-
-# Super-Admin Credentials (To log into the Admin Portal)
-ADMIN_EMAIL="admin@truecare.com"
-ADMIN_PASSWORD="admin_password"
-
-# Nodemailer Config (For Emails)
+CLOUDINARY_FOLDER="TrueCare_Uploads"
+ADMIN_EMAIL="your_admin_email_here@example.com"
+ADMIN_PASSWORD="your_secure_admin_password_here"
+ADMIN_PHONE_NUMBER="your_admin_phone_number_here"
 EMAIL_ENABLED=true
-EMAIL_USER="your_gmail_address@gmail.com"
-EMAIL_PASS="your_gmail_app_password"
-
-# Twilio Config (For SMS)
+EMAIL_USER="your_system_email_here@example.com"
+EMAIL_PASS="your_email_app_password_here"
+GEMINI_API_KEY="your_gemini_api_key_here"
 SMS_ENABLED=true
-TWILIO_ACCOUNT_SID="your_twilio_sid"
-TWILIO_AUTH_TOKEN="your_twilio_token"
-TWILIO_PHONE_NUMBER="+1234567890"
+TWILIO_ACCOUNT_SID="your_twilio_account_sid_here"
+TWILIO_AUTH_TOKEN="your_twilio_auth_token_here"
+TWILIO_PHONE_NUMBER="your_twilio_phone_number_here"
 ```
-
 Start the backend server:
 ```bash
 npm run server
 ```
 
-### 4. Patient Frontend Setup
-Open a **new** terminal and navigate to the frontend folder:
+### 3. Patient Portal Setup:
+Open a new terminal and navigate to the patient portal:
 ```bash
-cd frontend
+cd patient-portal
 npm install
 ```
-
-Create a file named `.env` inside the `frontend` folder:
+Create a `.env` file inside `patient-portal`:
 ```env
-VITE_BACKEND_URL="http://localhost:8000"
+VITE_BACKEND_URL=http://localhost:8000
 ```
-
-Start the React web app:
+Start the patient portal:
 ```bash
 npm run dev
 ```
 
-### 5. Admin Portal Setup
-Open a **third** terminal and navigate to the admin-portal folder:
+### 4. Staff Portal Setup:
+Open a third terminal and navigate to the staff portal:
 ```bash
-cd admin-portal
+cd staff-portal
 npm install
 ```
-
-Create a file named `.env` inside the `admin-portal` folder:
+Create a `.env` file inside `staff-portal`:
 ```env
-VITE_BACKEND_URL="http://localhost:8000"
+VITE_BACKEND_URL=http://localhost:8000
 ```
-
-Start the Admin/Doctor dashboard:
+Start the staff dashboard:
 ```bash
 npm run dev
 ```
-
----
-
-## 🌐 Comprehensive API Reference
-
-Below are the most critical endpoints powering the application.
-
-### **🔐 Authentication & OTP Endpoints (Users)**
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/api/user/send-signup-otp` | Sends a 6-digit OTP for new registrations |
-| `POST` | `/api/user/register` | Verifies OTP and creates the patient account |
-| `POST` | `/api/user/login` | Authenticates via Email or Mobile Number |
-| `POST` | `/api/user/send-reset-otp` | Forgot Password OTP trigger |
-| `POST` | `/api/user/verify-reset-otp` | OTP verification returning a temporary reset token |
-| `POST` | `/api/user/reset-password` | Securely updates the password |
-
-### **🩺 Doctor Endpoints**
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/api/doctor/login` | Doctor login (Email or Mobile) |
-| `GET`  | `/api/doctor/list` | Public list of all doctors |
-| `GET`  | `/api/doctor/profile` | Get current doctor's profile |
-| `POST` | `/api/doctor/update-profile` | Request profile update (routes to Admin queue) |
-| `GET`  | `/api/doctor/appointments` | Doctor's own appointments |
-| `POST` | `/api/doctor/complete-appointment` | Mark appointment as done |
-| `POST` | `/api/doctor/cancel-appointment` | Cancel an appointment |
-| `GET`  | `/api/doctor/dashboard` | Doctor's analytics dashboard |
-| `POST` | `/api/doctor/send-reset-otp` | Doctor forgot password OTP |
-| `POST` | `/api/doctor/verify-reset-otp` | Verify doctor reset OTP |
-| `POST` | `/api/doctor/reset-password` | Reset doctor password |
-| `POST` | `/api/doctor/update-identifier-request` | Request OTP for Email/Phone change |
-| `POST` | `/api/doctor/update-identifier-verify` | Verify OTP for contact change |
-
-### **🛠️ Admin Endpoints**
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/api/admin/login` | Admin authentication |
-| `POST` | `/api/admin/add-doctor` | Onboard a new doctor |
-| `GET`  | `/api/admin/all-doctors` | List all doctors (no password) |
-| `POST` | `/api/admin/change-availability` | Toggle doctor availability |
-| `GET`  | `/api/admin/appointments` | All appointments system-wide |
-| `POST` | `/api/admin/cancel-appointment` | Cancel any appointment |
-| `GET`  | `/api/admin/dashboard` | Global analytics dashboard |
-| `GET`  | `/api/admin/update-requests` | Get pending doctor update requests |
-| `POST` | `/api/admin/approve-update` | Approve a doctor's profile change |
-| `POST` | `/api/admin/reject-update` | Reject a doctor's profile change |
-
-### **👤 User (Patient) Core Endpoints**
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET`  | `/api/user/get-profile` | Get logged-in user's profile |
-| `POST` | `/api/user/update-profile` | Update user details & profile image |
-| `POST` | `/api/user/book-appointment` | Book a time slot with a doctor |
-| `GET`  | `/api/user/appointments` | List user's appointments |
-| `POST` | `/api/user/cancel-appointment` | Cancel a booking |
-
----
-
-## 🧪 Testing & Deployment
-
-### Testing
-- **Backend API Testing:** Use [Postman](https://www.postman.com/) or Thunder Client to hit the API endpoints on `localhost:8000`.
-- **Frontend UI Testing:** Navigate through the app on `localhost:5173`. Try creating an account, booking an appointment, and logging in as an Admin to see the appointment appear!
-
-### Deployment
-- **Backend Server:** Deploy the `backend` folder to **Render**, **Railway**, or **Heroku**. Don't forget to add your `.env` variables to the platform's secret settings.
-- **Frontend Applications:** Deploy both the `frontend` and `admin-portal` folders to **Vercel** or **Netlify**. Update the `VITE_BACKEND_URL` to point to your new live backend URL.

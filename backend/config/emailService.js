@@ -59,15 +59,15 @@ const detailCard = (rows) => `
   <div style="background: #F0FAF7; border-left: 4px solid #0E5A4F; border-radius: 6px; padding: 20px 24px; margin: 20px 0;">
     <table style="width: 100%; border-collapse: collapse; font-size: 14px; color: #1A2B4C;">
       ${rows
-        .map(
-          ([label, value]) => `
+    .map(
+      ([label, value]) => `
         <tr>
           <td style="padding: 6px 0; color: #475467; width: 160px;">${label}</td>
           <td style="padding: 6px 0; font-weight: bold;">${value}</td>
         </tr>
       `,
-        )
-        .join("")}
+    )
+    .join("")}
     </table>
   </div>
 `;
@@ -115,9 +115,9 @@ export const sendLoginEmail = async ({ userName, userEmail }) => {
       A new login to your TrueCare account was detected.
     </p>
     ${detailCard([
-      ["Login Time", now],
-      ["Account", userEmail],
-    ])}
+    ["Login Time", now],
+    ["Account", userEmail],
+  ])}
     <p style="font-size: 13px; color: #475467; margin: 0;">
       If this was not you, please change your password immediately.
     </p>
@@ -145,12 +145,12 @@ export const sendAppointmentEmail = async ({
       Your appointment has been successfully booked. Here are your details:
     </p>
     ${detailCard([
-      ["Doctor", `Dr. ${docName}`],
-      ["Speciality", speciality],
-      ["Date", formatDate(slotDate)],
-      ["Time", slotTime],
-      ["Consultation Fee", `₹${fees}`],
-    ])}
+    ["Doctor", `Dr. ${docName}`],
+    ["Speciality", speciality],
+    ["Date", formatDate(slotDate)],
+    ["Time", slotTime],
+    ["Consultation Fee", `₹${fees}`],
+  ])}
     <p style="font-size: 13px; color: #475467; margin: 0;">
       Please arrive 10 minutes before your scheduled time.
     </p>
@@ -189,11 +189,11 @@ export const sendCancellationEmail = async ({
       Your appointment has been <strong style="color: #DC2626;">cancelled</strong>. Here are the details:
     </p>
     ${detailCard([
-      ["Doctor", `Dr. ${docName}`],
-      ["Speciality", speciality],
-      ["Date", formatDate(slotDate)],
-      ["Time", slotTime],
-    ])}
+    ["Doctor", `Dr. ${docName}`],
+    ["Speciality", speciality],
+    ["Date", formatDate(slotDate)],
+    ["Time", slotTime],
+  ])}
     ${refundNote}
     <p style="font-size: 13px; color: #475467; margin: 16px 0 0;">
       You can book a new appointment anytime from our website.
@@ -222,13 +222,13 @@ export const sendPaymentEmail = async ({
       We have received your payment successfully. Here is your receipt:
     </p>
     ${detailCard([
-      ["Doctor", `Dr. ${docName}`],
-      ["Speciality", speciality],
-      ["Date", formatDate(slotDate)],
-      ["Time", slotTime],
-      ["Amount Paid", `₹${fees}`],
-      ["Status", "✅ Paid"],
-    ])}
+    ["Doctor", `Dr. ${docName}`],
+    ["Speciality", speciality],
+    ["Date", formatDate(slotDate)],
+    ["Time", slotTime],
+    ["Amount Paid", `₹${fees}`],
+    ["Status", "✅ Paid"],
+  ])}
     <p style="font-size: 13px; color: #475467; margin: 0;">
       Please keep this email as your payment receipt.
     </p>
@@ -256,12 +256,12 @@ export const sendAppointmentCompletedEmail = async ({
       We hope you had a great experience!
     </p>
     ${detailCard([
-      ["Doctor", `Dr. ${docName}`],
-      ["Speciality", speciality],
-      ["Date", formatDate(slotDate)],
-      ["Time", slotTime],
-      ["Status", "✅ Completed"],
-    ])}
+    ["Doctor", `Dr. ${docName}`],
+    ["Speciality", speciality],
+    ["Date", formatDate(slotDate)],
+    ["Time", slotTime],
+    ["Status", "✅ Completed"],
+  ])}
     <p style="font-size: 14px; color: #475467; margin: 16px 0 8px;">
       🙏 &nbsp; We value your feedback! If you'd like to share your experience,
       please visit your appointments page.
@@ -322,7 +322,7 @@ export const sendOtpEmail = async ({ userName, userEmail, otp }) => {
 };
 
 
-// 8. UPDATE IDENTIFIER OTP EMAIL
+// 8. UPDATE IDENTIFIER OTP EMAIL (for new email)
 
 export const sendIdentifierUpdateOtpEmail = async ({ userName, userEmail, otp }) => {
   const html = emailWrapper(`
@@ -362,7 +362,7 @@ export const sendDoctorProfileUpdateRequestEmail = async ({
     </tr>
   `).join("");
 
-  const reasonSection = reason 
+  const reasonSection = reason
     ? `<div style="background: #F3F4F6; border-radius: 8px; padding: 16px; margin-bottom: 20px;">
         <p style="font-size: 12px; font-weight: bold; color: #1A2B4C; text-transform: uppercase; margin: 0 0 8px;">Reason for Update:</p>
         <p style="font-size: 14px; color: #475467; margin: 0; font-style: italic;">"${reason}"</p>
