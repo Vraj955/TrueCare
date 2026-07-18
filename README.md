@@ -1,6 +1,12 @@
 # 🏥 TrueCare: Healthcare Management System
 ---
 
+## 🌐 Live Demos
+- **Patient Portal:** [https://truecare-patient.vercel.app](https://truecare-patient.vercel.app)
+- **Staff Portal (Admin & Doctor):** [https://truecare-staff.vercel.app](https://truecare-staff.vercel.app)
+
+---
+
 ## 📌 Project Overview
 **TrueCare** is a comprehensive, enterprise-grade healthcare management platform built on the **MERN Stack** (MongoDB, Express.js v5, React.js, Node.js). Designed to streamline hospital operations, it bridges the gap between patients seeking medical care, doctors managing their schedules, and administrators overseeing the platform.
 
