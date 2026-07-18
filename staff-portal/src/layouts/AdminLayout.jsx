@@ -1,11 +1,11 @@
 import { Routes, Route } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import Sidebar from "../components/Sidebar";
-import Dashboard from "../pages/Admin/Dashboard";
-import AllAppointments from "../pages/Admin/AllAppointments";
+import Dashboard from "../pages/admin/Dashboard";
+import AllAppointments from "../pages/admin/AllAppointments";
 import AddDoctor from "../pages/admin/AddDoctor";
-import DoctorsList from "../pages/Admin/DoctorsList";
-import DoctorUpdates from "../pages/Admin/DoctorUpdates";
+import DoctorsList from "../pages/admin/DoctorsList";
+import DoctorUpdates from "../pages/admin/DoctorUpdates";
 import NotAuthorized from "../pages/auth/NotAuthorized";
 
 const AdminLayout = () => (
